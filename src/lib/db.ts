@@ -10,15 +10,23 @@ if (!fs.existsSync(dbDir)) {
 }
 
 const dbPath = path.join(dbDir, "workbench.sqlite");
-let dbInstance: Database.Database | null = null;
+
+/**
+ * 连接挂在 globalThis 上：next dev 热更新会重新执行模块，模块级变量随之重置，
+ * 容易重复打开 SQLite 连接；挂在 globalThis 上可跨模块实例复用同一个连接。
+ */
+const globalForDb = globalThis as typeof globalThis & {
+  __workbenchDb?: Database.Database;
+};
 
 export function getDb(): Database.Database {
-  if (!dbInstance) {
-    dbInstance = new Database(dbPath);
-    dbInstance.pragma("journal_mode = WAL");
-    initSchema(dbInstance);
+  if (!globalForDb.__workbenchDb) {
+    const db = new Database(dbPath);
+    db.pragma("journal_mode = WAL");
+    initSchema(db);
+    globalForDb.__workbenchDb = db;
   }
-  return dbInstance;
+  return globalForDb.__workbenchDb;
 }
 
 // Ponytail pattern: reusable standard API response wrappers
@@ -222,7 +230,37 @@ function initSchema(db: Database.Database) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  runMigrations(db);
   seedInitialData(db);
+}
+
+/**
+ * 增量迁移：用 SQLite 自带的 PRAGMA user_version 记录已执行的版本。
+ * 基线建表是 CREATE TABLE IF NOT EXISTS（等价 v0），老库没有 user_version 时从 0 开始。
+ * 之后改表结构只需在数组末尾追加一个迁移函数，老库升级、新库一次到位。
+ */
+const MIGRATIONS: Array<(db: Database.Database) => void> = [
+  // v1: 为高频查询字段补索引（看板按状态、截止日期过滤，书签按分类检索）
+  (db) => {
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+      CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
+      CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON tasks(updated_at);
+      CREATE INDEX IF NOT EXISTS idx_bookmarks_category ON bookmarks(category);
+      CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes(updated_at);
+    `);
+  },
+];
+
+function runMigrations(db: Database.Database) {
+  const currentVersion = Number(db.pragma("user_version", { simple: true })) || 0;
+  for (let version = currentVersion; version < MIGRATIONS.length; version += 1) {
+    const migrate = db.transaction(() => {
+      MIGRATIONS[version](db);
+      db.pragma(`user_version = ${version + 1}`);
+    });
+    migrate();
+  }
 }
 
 function seedInitialData(db: Database.Database) {

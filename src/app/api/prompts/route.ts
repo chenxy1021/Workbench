@@ -1,4 +1,5 @@
 import { dbService, apiSuccess, apiError, getErrorMessage } from "@/lib/db";
+import { parseBody, parseIdParam, promptCreateSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const { title, prompt, category, tags } = await req.json();
-    if (!title || !prompt) return apiError("标题与提示词不能为空");
-    return apiSuccess(dbService.prompts.create({ title, prompt, category, tags }));
+    const parsed = parseBody(promptCreateSchema, await req.json());
+    if (!parsed.ok) return apiError(parsed.error);
+    return apiSuccess(dbService.prompts.create(parsed.data));
   } catch (error) {
     return apiError(getErrorMessage(error), 500);
   }
@@ -22,9 +23,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const id = new URL(req.url).searchParams.get("id");
-    if (!id) return apiError("缺少提示词 ID");
-    dbService.prompts.delete(Number(id));
+    const id = parseIdParam(new URL(req.url).searchParams.get("id"));
+    if (id === null) return apiError("缺少或非法的提示词 ID");
+    dbService.prompts.delete(id);
     return apiSuccess({ deleted: true });
   } catch (error) {
     return apiError(getErrorMessage(error), 500);
