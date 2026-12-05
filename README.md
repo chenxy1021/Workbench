@@ -83,11 +83,24 @@ Workbench/
 │   │       ├── NotesView.tsx     # 速记与代码备忘
 │   │       └── WorkspaceView.tsx # 本地工程与 AI 提示词
 │   ├── lib/
-│   │   ├── db.ts               # SQLite 数据库单例与数据种子
+│   │   ├── db.ts               # SQLite 数据库单例、增量迁移与数据种子
 │   │   ├── data-adapter.ts     # 数据访问抽象（Web fetch / Tauri invoke）
+│   │   ├── tauri-adapter.ts    # 桌面端 invoke 适配器（Tauri Command 契约）
+│   │   ├── backup.ts           # 数据导出 / 导入（JSON、Markdown）
+│   │   ├── validation.ts       # 接口入参的 zod 校验
 │   │   ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
+│   │   ├── hooks/              # 按领域拆分的业务 hooks
+│   │   │   ├── useBookmarks.ts   # 书签增删改查
+│   │   │   ├── useTasks.ts       # 任务增删改查
+│   │   │   ├── useNotes.ts       # 笔记增删改查
+│   │   │   ├── useProjects.ts    # 工程管理与上下文打包
+│   │   │   ├── usePrompts.ts     # AI 提示词模板
+│   │   │   ├── useSystemStats.ts # 系统资源轮询
+│   │   │   ├── useToast.ts       # 全局提示消息
+│   │   │   └── types.ts          # hooks 共享类型与错误文案
 │   │   ├── useTheme.ts         # 主题状态（localStorage + 系统偏好）
-│   │   └── useWorkbench.ts     # 工作台数据与增删改查 Hook
+│   │   ├── useWorkbench.ts     # 组合 hooks：首屏兜底与全部刷新
+│   │   └── __tests__/          # Vitest 单测（db / git / DataAdapter）
 │   └── types/
 │       └── workbench.ts        # 全局类型定义
 ├── scripts/

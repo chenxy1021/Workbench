@@ -54,5 +54,7 @@ export function useBookmarks(initial: Bookmark[], showToast: ShowToast) {
     [showToast]
   );
 
-  return { bookmarks, reload, openBookmark, addBookmark, deleteBookmark };
+  const replace = useCallback((next: Bookmark[]) => setBookmarks(next), []);
+
+  return { bookmarks, reload, replace, openBookmark, addBookmark, deleteBookmark };
 }

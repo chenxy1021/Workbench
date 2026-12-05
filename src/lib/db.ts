@@ -4,12 +4,12 @@ import fs from "fs";
 import { NextResponse } from "next/server";
 import { Bookmark, Task, Note, Project, AIPrompt, ApiResponse } from "@/types/workbench";
 
-const dbDir = path.resolve(process.cwd(), "data");
-if (!fs.existsSync(dbDir)) {
-  fs.mkdirSync(dbDir, { recursive: true });
-}
+const dbPath = process.env.WORKBENCH_DB_PATH
+  ? path.resolve(process.env.WORKBENCH_DB_PATH)
+  : path.join(path.resolve(process.cwd(), "data"), "workbench.sqlite");
 
-const dbPath = path.join(dbDir, "workbench.sqlite");
+// 确保数据库所在目录存在（测试可用 WORKBENCH_DB_PATH 指向临时目录）
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 /**
  * 连接挂在 globalThis 上：next dev 热更新会重新执行模块，模块级变量随之重置，
@@ -27,6 +27,14 @@ export function getDb(): Database.Database {
     globalForDb.__workbenchDb = db;
   }
   return globalForDb.__workbenchDb;
+}
+
+/** 仅供测试：关闭并丢弃全局连接，以便切换到另一个 WORKBENCH_DB_PATH */
+export function closeDb() {
+  if (globalForDb.__workbenchDb) {
+    globalForDb.__workbenchDb.close();
+    globalForDb.__workbenchDb = undefined;
+  }
 }
 
 // Ponytail pattern: reusable standard API response wrappers

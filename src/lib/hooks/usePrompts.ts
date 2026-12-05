@@ -42,5 +42,7 @@ export function usePrompts(initial: AIPrompt[], showToast: ShowToast) {
     [showToast]
   );
 
-  return { prompts, reload, addPrompt, deletePrompt };
+  const replace = useCallback((next: AIPrompt[]) => setPrompts(next), []);
+
+  return { prompts, reload, replace, addPrompt, deletePrompt };
 }

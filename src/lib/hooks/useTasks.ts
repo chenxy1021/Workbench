@@ -55,5 +55,7 @@ export function useTasks(initial: Task[], showToast: ShowToast) {
     [showToast]
   );
 
-  return { tasks, reload, addTask, updateTask, deleteTask };
+  const replace = useCallback((next: Task[]) => setTasks(next), []);
+
+  return { tasks, reload, replace, addTask, updateTask, deleteTask };
 }

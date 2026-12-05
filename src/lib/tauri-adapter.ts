@@ -1,4 +1,12 @@
 import type { DataAdapter } from "./data-adapter";
+import type {
+  AIPrompt,
+  Bookmark,
+  Note,
+  Project,
+  Task,
+  WorkbenchInitialData,
+} from "@/types/workbench";
 
 /**
  * Tauri 适配器骨架：与 httpAdapter 一一对应的 Rust Command 约定。
@@ -13,6 +21,41 @@ function messageOf(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error) return error;
   return fallback;
+}
+
+/** 与 fetch 的取消行为对齐：调用方按 name === "AbortError" 忽略即可 */
+function abortError(): Error {
+  if (typeof DOMException !== "undefined") {
+    return new DOMException("请求已取消", "AbortError");
+  }
+  const error = new Error("请求已取消");
+  error.name = "AbortError";
+  return error;
+}
+
+/**
+ * Tauri 的 invoke 无法真正中断 IPC，但可以在结果返回时检查 signal：
+ * 已取消则 reject 一个 AbortError，避免先发后到的旧结果覆盖最新输入。
+ */
+function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortError());
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        if (signal.aborted) reject(abortError());
+        else resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      }
+    );
+  });
 }
 
 export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
@@ -71,7 +114,7 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
         await cmd("open_path", { targetPath, app });
       },
     },
-    search: (q) => cmd("search", { q }),
+    search: (q, signal) => withAbort(cmd("search", { q }), signal),
     settings: {
       getAll: () => cmd("get_settings"),
       set: async (key, value) => {
@@ -81,7 +124,21 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
     data: {
       exportJson: () => cmd("export_data"),
       exportMarkdown: () => cmd("export_markdown"),
+      // 由 Rust 侧弹原生保存框（@tauri-apps/plugin-dialog + plugin-fs）并写入磁盘
+      saveExport: async (format) => {
+        await cmd("save_export", { format });
+      },
       importData: (mode, data) => cmd("import_data", { mode, data }),
+    },
+    bootstrap: async (): Promise<WorkbenchInitialData> => {
+      const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([
+        cmd<Bookmark[]>("list_bookmarks"),
+        cmd<Task[]>("list_tasks"),
+        cmd<Note[]>("list_notes"),
+        cmd<Project[]>("list_projects"),
+        cmd<AIPrompt[]>("list_prompts"),
+      ]);
+      return { bookmarks, tasks, notes, projects, prompts };
     },
   };
 }

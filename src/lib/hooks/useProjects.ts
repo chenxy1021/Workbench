@@ -116,12 +116,15 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     [showToast]
   );
 
+  const replace = useCallback((next: Project[]) => setProjects(next), []);
+
   return {
     projects,
     projectGit,
     projectGitError,
     gitRefreshingIds,
     reload,
+    replace,
     refreshProjectGit,
     openProject,
     addProject,

@@ -55,15 +55,6 @@ interface WorkspaceViewProps {
   onNotify?: (text: string, type?: NotifyType) => void;
 }
 
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 function ProjectGitRow({
   status,
   error,
@@ -226,12 +217,8 @@ export function WorkspaceView({
 
   const exportJson = async () => {
     try {
-      const payload = await getDataAdapter().data.exportJson();
-      const stamp = new Date().toISOString().slice(0, 10);
-      downloadBlob(
-        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
-        `workbench-${stamp}.json`
-      );
+      // 保存动作下沉到 DataAdapter：Web 走 Blob 下载，Tauri 弹原生保存框
+      await getDataAdapter().data.saveExport("json");
       notify("已导出 JSON 备份");
     } catch (error) {
       notify(error instanceof Error && error.message ? error.message : "导出失败", "error");
@@ -240,9 +227,7 @@ export function WorkspaceView({
 
   const exportMarkdown = async () => {
     try {
-      const text = await getDataAdapter().data.exportMarkdown();
-      const stamp = new Date().toISOString().slice(0, 10);
-      downloadBlob(new Blob([text], { type: "text/markdown" }), `workbench-${stamp}.md`);
+      await getDataAdapter().data.saveExport("markdown");
       notify("已导出 Markdown 文档");
     } catch (error) {
       notify(error instanceof Error && error.message ? error.message : "导出失败", "error");

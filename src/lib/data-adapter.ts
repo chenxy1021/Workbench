@@ -19,6 +19,7 @@ import {
   SearchResult,
   SystemStats,
   Task,
+  WorkbenchInitialData,
 } from "@/types/workbench";
 import { createTauriAdapter } from "./tauri-adapter";
 
@@ -78,8 +79,19 @@ export interface DataAdapter {
   data: {
     exportJson(): Promise<ExportPayload>;
     exportMarkdown(): Promise<string>;
+    /**
+     * 保存导出文件。
+     * Web 端走 Blob + `<a download>`；Tauri 端应弹出原生保存框并写入磁盘。
+     */
+    saveExport(format: "json" | "markdown"): Promise<void>;
     importData(mode: "merge" | "replace", data: ImportPayload): Promise<ImportResult>;
   };
+  /**
+   * 一次性拉取首屏需要的全部业务数据。
+   * Web 端有 SSR 时用不到；Tauri 纯静态包（`output: 'export'`）没有服务端，
+   * 客户端在 initialData 为空时回退到这里，保证两端共用同一个入口。
+   */
+  bootstrap(): Promise<WorkbenchInitialData>;
 }
 
 /** 适配器统一抛出的错误，message 可直接展示给用户 */
@@ -105,6 +117,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new DataAdapterError(json.error || `请求失败（HTTP ${res.status}）`, res.status);
   }
   return json.data as T;
+}
+
+/** Web 端触发文件下载（Tauri 端由适配器换成原生保存框） */
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function jsonBody(method: "POST" | "PATCH" | "PUT", body: unknown): RequestInit {
@@ -182,8 +204,31 @@ export const httpAdapter: DataAdapter = {
       if (!res.ok) throw new DataAdapterError(`导出失败（HTTP ${res.status}）`, res.status);
       return res.text();
     },
+    saveExport: async (format) => {
+      const stamp = new Date().toISOString().slice(0, 10);
+      if (format === "json") {
+        const payload = await httpAdapter.data.exportJson();
+        downloadBlob(
+          new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+          `workbench-${stamp}.json`
+        );
+      } else {
+        const text = await httpAdapter.data.exportMarkdown();
+        downloadBlob(new Blob([text], { type: "text/markdown" }), `workbench-${stamp}.md`);
+      }
+    },
     importData: (mode, data) =>
       request<ImportResult>("/api/data/import", jsonBody("POST", { mode, data })),
+  },
+  bootstrap: async () => {
+    const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([
+      request<Bookmark[]>("/api/bookmarks"),
+      request<Task[]>("/api/tasks"),
+      request<Note[]>("/api/notes"),
+      request<Project[]>("/api/projects"),
+      request<AIPrompt[]>("/api/prompts"),
+    ]);
+    return { bookmarks, tasks, notes, projects, prompts };
   },
 };
 

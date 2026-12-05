@@ -55,5 +55,7 @@ export function useNotes(initial: Note[], showToast: ShowToast) {
     [showToast]
   );
 
-  return { notes, reload, addNote, updateNote, deleteNote };
+  const replace = useCallback((next: Note[]) => setNotes(next), []);
+
+  return { notes, reload, replace, addNote, updateNote, deleteNote };
 }

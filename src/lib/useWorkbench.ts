@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Project, WorkbenchInitialData } from "@/types/workbench";
 import { getDataAdapter } from "./data-adapter";
 import { errorMessage } from "./hooks/types";
@@ -24,12 +24,54 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
   const projectsApi = useProjects(initialData.projects, showToast);
   const promptsApi = usePrompts(initialData.prompts, showToast);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { reload: reloadBookmarks } = bookmarksApi;
-  const { reload: reloadTasks } = tasksApi;
-  const { reload: reloadNotes } = notesApi;
-  const { reload: reloadProjects } = projectsApi;
-  const { reload: reloadPrompts } = promptsApi;
+  const { reload: reloadBookmarks, replace: replaceBookmarks } = bookmarksApi;
+  const { reload: reloadTasks, replace: replaceTasks } = tasksApi;
+  const { reload: reloadNotes, replace: replaceNotes } = notesApi;
+  const { reload: reloadProjects, replace: replaceProjects } = projectsApi;
+  const { reload: reloadPrompts, replace: replacePrompts } = promptsApi;
   const { prompts } = promptsApi;
+
+  /**
+   * 首屏数据兜底：Web 端由 SSR 注入 initialData；
+   * Tauri 纯静态包没有服务端，initialData 为空时由客户端向适配器要全量数据。
+   */
+  const isInitialDataEmpty =
+    initialData.bookmarks.length === 0 &&
+    initialData.tasks.length === 0 &&
+    initialData.notes.length === 0 &&
+    initialData.projects.length === 0 &&
+    initialData.prompts.length === 0;
+
+  useEffect(() => {
+    if (!isInitialDataEmpty) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const data = await getDataAdapter().bootstrap();
+        if (cancelled) return;
+        replaceBookmarks(data.bookmarks);
+        replaceTasks(data.tasks);
+        replaceNotes(data.notes);
+        replaceProjects(data.projects);
+        replacePrompts(data.prompts);
+      } catch (error) {
+        if (!cancelled) showToast(errorMessage(error, "加载初始数据失败"), "error");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isInitialDataEmpty,
+    replaceBookmarks,
+    replaceTasks,
+    replaceNotes,
+    replaceProjects,
+    replacePrompts,
+    showToast,
+  ]);
 
   const copyText = useCallback(
     async (text: string) => {
