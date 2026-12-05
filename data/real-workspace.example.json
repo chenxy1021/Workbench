@@ -38,23 +38,23 @@
   "focusSessions": [],
   "automations": [
     {
-      "name": "头条微头条",
-      "description": "每日自动发布",
+      "name": "每日内容发布",
+      "description": "每日内容产出",
       "cadence_minutes": 1440,
       "probe": "heartbeat_file",
-      "target": "toutiao",
+      "target": "content-daily",
       "on_demand": 0,
       "enabled": 1
     }
   ],
   "goals": [
     {
-      "title": "Threads 粉丝",
+      "title": "内容账号粉丝",
       "current_value": null,
       "target_value": 1000,
       "unit": "粉",
       "deadline": null,
-      "source": "Threads 后台（待接入）"
+      "source": "平台后台（待接入）"
     }
   ],
   "research": [],

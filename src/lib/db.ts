@@ -982,7 +982,7 @@ function seedInitialData(db: Database.Database) {
     );
     insertProject.run(
       "Workbench (当前工作台)",
-      "/Users/chenxingyu/Desktop/mine/Workbench",
+      process.cwd(),
       "个人极客生产力中枢",
       "Next.js",
       "Cursor",
@@ -992,7 +992,7 @@ function seedInitialData(db: Database.Database) {
     );
   }
 
-  // 自动化线：只放名称与节律，探针目标留空，待本地私有数据导入或手动配置
+  // 公开仓库只放通用示例；真实自动化条目请通过 data/real-workspace.json 本地导入
   const automationCount = (
     db.prepare("SELECT COUNT(*) as count FROM automations").get() as { count: number }
   ).count;
@@ -1002,18 +1002,18 @@ function seedInitialData(db: Database.Database) {
        VALUES (?, ?, ?, 'heartbeat_file', ?, ?, 1)`
     );
     const lines: Array<[string, string, number, string, number]> = [
-      ["头条微头条", "每日内容产出", 1440, "toutiao", 0],
-      ["AI 新闻推送", "AI 行业新闻聚合推送", 720, "ai-news", 0],
-      ["AI Trader", "量化 / 交易信号任务", 1440, "ai-trader", 0],
-      ["自动剪辑", "按需触发的视频剪辑流水线", 0, "auto-clip", 1],
-      ["Multica", "多智能体任务执行", 1440, "multica", 0],
-      ["WorkBuddy 签到", "每日签到保活", 1440, "workbuddy-checkin", 0],
-      ["QQ 机器人", "群消息与指令响应", 1440, "qq-bot", 0],
+      ["每日内容发布", "每日内容产出", 1440, "content-daily", 0],
+      ["资讯聚合推送", "行业资讯聚合推送", 720, "news-digest", 0],
+      ["数据任务", "定时数据抓取 / 计算", 1440, "data-job", 0],
+      ["视频剪辑", "按需触发的视频剪辑流水线", 0, "video-clip", 1],
+      ["任务平台同步", "多智能体任务执行", 1440, "task-sync", 0],
+      ["每日签到", "每日签到保活", 1440, "daily-checkin", 0],
+      ["社群机器人", "群消息与指令响应", 1440, "chat-bot", 0],
     ];
     for (const line of lines) insertAutomation.run(...line);
   }
 
-  // 数字目标：没有确定数据时 current_value 保持 NULL，界面显示「待确认」
+  // 数字目标：公开种子保持通用；没有确定数据时 current_value 保持 NULL，界面显示「待确认」
   const goalCount = (
     db.prepare("SELECT COUNT(*) as count FROM goals").get() as { count: number }
   ).count;
@@ -1021,9 +1021,9 @@ function seedInitialData(db: Database.Database) {
     const insertGoal = db.prepare(
       "INSERT INTO goals (title, current_value, target_value, unit, source) VALUES (?, NULL, ?, ?, ?)"
     );
-    insertGoal.run("Threads 粉丝", 1000, "粉", "待接入数据源");
+    insertGoal.run("内容账号粉丝", 1000, "粉", "待接入数据源");
     insertGoal.run("教程月收入", 5000, "元", "待接入数据源");
     insertGoal.run("技能上架数量", 5, "个", "待接入数据源");
-    insertGoal.run("QQ 机器人跑通", 1, "状态", "待接入数据源");
+    insertGoal.run("社群机器人跑通", 1, "状态", "待接入数据源");
   }
 }
