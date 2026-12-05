@@ -78,13 +78,17 @@ describe("Tauri 适配器", () => {
     expect(removeListener).toHaveBeenCalledWith("abort", expect.any(Function));
   });
 
-  it("bootstrap 并行拉取五类数据并按领域聚合", async () => {
+  it("bootstrap 并行拉取九类数据并按领域聚合", async () => {
     const payloads: Record<string, unknown[]> = {
       list_bookmarks: [{ id: 1 }],
       list_tasks: [{ id: 2 }],
       list_notes: [],
       list_projects: [{ id: 3 }],
       list_prompts: [],
+      list_automations: [{ id: 4 }],
+      list_goals: [],
+      list_research: [{ id: 5 }],
+      list_resources: [{ id: 6 }],
     };
     const invoke = vi.fn(async (command: string) => payloads[command]);
 
@@ -96,8 +100,12 @@ describe("Tauri 适配器", () => {
       notes: [],
       projects: [{ id: 3 }],
       prompts: [],
+      automations: [{ id: 4 }],
+      goals: [],
+      research: [{ id: 5 }],
+      resources: [{ id: 6 }],
     });
-    expect(invoke).toHaveBeenCalledTimes(5);
+    expect(invoke).toHaveBeenCalledTimes(9);
   });
 
   it("invoke 失败时归一化为可展示的错误文案", async () => {

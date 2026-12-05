@@ -10,6 +10,49 @@ import { z } from "zod";
 
 const TASK_STATUSES = ["todo", "in_progress", "done"] as const;
 const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+const PROJECT_STATUSES = ["active", "wrapping", "stalled", "paused", "archived"] as const;
+const PROJECT_KINDS = ["code", "content", "general"] as const;
+const AUTOMATION_PROBES = ["dir_mtime", "heartbeat_file", "port"] as const;
+const RESEARCH_VERDICTS = ["pending", "followup", "decided", "dropped"] as const;
+const RESOURCE_TYPES = ["server", "local_service", "account", "credential", "other"] as const;
+const RESOURCE_STATUSES = ["online", "offline", "unknown", "expired"] as const;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 零 Secret：识别常见真实 token 特征。
+ * 凭证位置只允许写「存在哪」，一旦像原文就直接拒绝保存。
+ */
+const SECRET_PATTERNS: RegExp[] = [
+  /sk-[A-Za-z0-9_-]{16,}/,
+  /ghp_[A-Za-z0-9]{20,}/,
+  /github_pat_[A-Za-z0-9_]{20,}/,
+  /AIza[0-9A-Za-z_-]{20,}/,
+  /eyJ[A-Za-z0-9_-]{10,}\./,
+  /xox[baprs]-[A-Za-z0-9-]{10,}/,
+  /AKIA[0-9A-Z]{16}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+];
+
+export function looksLikeSecret(text: string): boolean {
+  return SECRET_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+const credentialLocationSchema = z
+  .string()
+  .trim()
+  .max(500, "凭证位置过长")
+  .refine((value) => !looksLikeSecret(value), {
+    message: "只填凭证存在哪里（如 1Password 条目 / 环境变量名），不要填密钥原文",
+  });
+
+const optionalDateSchema = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || DATE_PATTERN.test(value) || !Number.isNaN(Date.parse(value)), {
+    message: "日期格式不合法",
+  })
+  .nullable()
+  .optional();
 
 const idSchema = z.coerce
   .number({ error: "缺少或非法的 ID" })
@@ -29,6 +72,8 @@ export const taskCreateSchema = z.object({
   priority: z.enum(TASK_PRIORITIES, "优先级不合法").optional(),
   tags: z.string().optional(),
   due_date: z.string().nullable().optional(),
+  project_id: idSchema.nullable().optional(),
+  pinned_date: z.string().regex(DATE_PATTERN, "钉选日期格式不合法").nullable().optional(),
 });
 
 export const taskUpdateSchema = z.object({
@@ -39,6 +84,8 @@ export const taskUpdateSchema = z.object({
   priority: z.enum(TASK_PRIORITIES, "优先级不合法").optional(),
   tags: z.string().optional(),
   due_date: z.string().nullable().optional(),
+  project_id: idSchema.nullable().optional(),
+  pinned_date: z.string().regex(DATE_PATTERN, "钉选日期格式不合法").nullable().optional(),
 });
 
 export const bookmarkCreateSchema = z.object({
@@ -82,10 +129,25 @@ export const projectCreateSchema = z.object({
   description: z.string().optional(),
   category: z.string().optional(),
   ide: z.string().optional(),
+  status: z.enum(PROJECT_STATUSES, "项目状态不合法").optional(),
+  next_step: z.string().max(300, "下一步描述过长").optional(),
+  kind: z.enum(PROJECT_KINDS, "项目类型不合法").optional(),
 });
 
 export const projectTouchSchema = z.object({
   id: idSchema,
+});
+
+export const projectUpdateSchema = z.object({
+  id: idSchema,
+  name: requiredString("项目名称不能为空").optional(),
+  path: requiredString("项目路径不能为空").optional(),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  ide: z.string().optional(),
+  status: z.enum(PROJECT_STATUSES, "项目状态不合法").optional(),
+  next_step: z.string().max(300, "下一步描述过长").optional(),
+  kind: z.enum(PROJECT_KINDS, "项目类型不合法").optional(),
 });
 
 export const promptCreateSchema = z.object({
@@ -128,6 +190,71 @@ export const inboxCreateSchema = z.object({
 export const inboxConvertSchema = z.object({
   id: idSchema,
   target: z.enum(["bookmark", "note", "task"], "未知的转换目标"),
+});
+
+export const automationCreateSchema = z.object({
+  name: requiredString("自动化名称不能为空").max(80, "名称过长"),
+  description: z.string().max(300).optional(),
+  cadence_minutes: z.coerce.number().int().min(0).max(60 * 24 * 30).optional(),
+  probe: z.enum(AUTOMATION_PROBES, "未知的探针类型").optional(),
+  target: z.string().trim().max(500).optional(),
+  on_demand: flagSchema.optional(),
+  enabled: flagSchema.optional(),
+});
+
+export const automationUpdateSchema = automationCreateSchema.partial().extend({
+  id: idSchema,
+  last_run_at: z.string().max(100).nullable().optional(),
+  last_output: z.string().max(2000).nullable().optional(),
+});
+
+export const goalCreateSchema = z.object({
+  title: requiredString("目标名称不能为空").max(120, "目标名称过长"),
+  current_value: z.number().finite().nullable().optional(),
+  target_value: z.number().finite(),
+  unit: z.string().trim().max(20).optional(),
+  deadline: optionalDateSchema,
+  source: z.string().trim().max(120).optional(),
+  project_id: idSchema.nullable().optional(),
+});
+
+export const goalUpdateSchema = goalCreateSchema.partial().extend({
+  id: idSchema,
+  synced_at: z.string().max(100).nullable().optional(),
+});
+
+export const researchCreateSchema = z.object({
+  question: requiredString("调研问题不能为空").max(500, "问题过长"),
+  source_url: z.string().trim().max(500).optional(),
+  conclusion: z.string().max(5000).optional(),
+  verdict: z.enum(RESEARCH_VERDICTS, "未知的调研结论状态").optional(),
+});
+
+export const researchUpdateSchema = researchCreateSchema.partial().extend({
+  id: idSchema,
+});
+
+export const resourceCreateSchema = z.object({
+  name: requiredString("资源名称不能为空").max(120, "资源名称过长"),
+  type: z.enum(RESOURCE_TYPES, "未知的资源类型").optional(),
+  purpose: z.string().max(300).optional(),
+  status: z.enum(RESOURCE_STATUSES, "未知的资源状态").optional(),
+  credential_location: credentialLocationSchema.optional(),
+  expires_at: optionalDateSchema,
+  open_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((value) => value === "" || /^https?:\/\//i.test(value), {
+      message: "打开链接仅支持 http/https",
+    })
+    .nullable()
+    .optional(),
+  project_id: idSchema.nullable().optional(),
+});
+
+export const resourceUpdateSchema = resourceCreateSchema.partial().extend({
+  id: idSchema,
 });
 
 export const aiConfigSchema = z.object({
@@ -190,12 +317,17 @@ const importBookmarkSchema = z.object({
 });
 
 const importTaskSchema = z.object({
+  id: z.number().int().positive().optional(),
   title: requiredString("任务标题不能为空"),
   description: z.string().optional(),
   status: z.enum(TASK_STATUSES, "任务状态不合法").optional(),
   priority: z.enum(TASK_PRIORITIES, "优先级不合法").optional(),
   tags: z.string().optional(),
   due_date: z.string().nullable().optional(),
+  project_id: z.number().int().positive().nullable().optional(),
+  pinned_date: z.string().regex(DATE_PATTERN).nullable().optional(),
+  completed_at: z.string().nullable().optional(),
+  focus_seconds: z.number().int().min(0).optional(),
 });
 
 const importNoteSchema = z.object({
@@ -208,12 +340,41 @@ const importNoteSchema = z.object({
 });
 
 const importProjectSchema = z.object({
+  id: z.number().int().positive().optional(),
   name: requiredString("项目名称不能为空"),
   path: requiredString("项目路径不能为空"),
   description: z.string().optional(),
   category: z.string().optional(),
   ide: z.string().optional(),
+  status: z.enum(PROJECT_STATUSES).optional(),
+  next_step: z.string().max(300).optional(),
+  kind: z.enum(PROJECT_KINDS).optional(),
+  updated_at: z.string().nullable().optional(),
 });
+
+const importInboxSchema = z.object({
+  content: requiredString("收件箱内容不能为空").max(20000),
+  kind: z.enum(["link", "code", "text"]).optional(),
+  created_at: z.string().optional(),
+});
+
+const importFocusSessionSchema = z.object({
+  task_id: z.number().int().positive().nullable().optional(),
+  seconds: z.number().int().positive(),
+  started_at: z.string().optional(),
+  created_at: z.string().optional(),
+});
+
+const importAutomationSchema = automationCreateSchema.extend({
+  last_run_at: z.string().nullable().optional(),
+  last_output: z.string().nullable().optional(),
+});
+
+const importGoalSchema = goalCreateSchema.extend({ synced_at: z.string().nullable().optional() });
+
+const importResearchSchema = researchCreateSchema;
+
+const importResourceSchema = resourceCreateSchema;
 
 const importPromptSchema = z.object({
   title: requiredString("提示词标题不能为空"),
@@ -230,6 +391,13 @@ export const importSchema = z.object({
     notes: z.array(importNoteSchema).max(5000).optional(),
     projects: z.array(importProjectSchema).max(1000).optional(),
     prompts: z.array(importPromptSchema).max(1000).optional(),
+    inbox: z.array(importInboxSchema).max(5000).optional(),
+    focusSessions: z.array(importFocusSessionSchema).max(20000).optional(),
+    automations: z.array(importAutomationSchema).max(200).optional(),
+    goals: z.array(importGoalSchema).max(500).optional(),
+    research: z.array(importResearchSchema).max(2000).optional(),
+    resources: z.array(importResourceSchema).max(1000).optional(),
+    settings: z.record(z.string(), z.string()).optional(),
   }),
 });
 

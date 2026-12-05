@@ -3,7 +3,8 @@ import { promisify } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GitRepoStatus } from "@/types/workbench";
+import { GitRepoStatus, Project, ProjectProgress, Task } from "@/types/workbench";
+import { findLatestFile } from "./recent-files";
 
 const execFileAsync = promisify(execFile);
 
@@ -172,6 +173,74 @@ export async function inspectGitRepo(rawPath: string): Promise<GitRepoStatus> {
   }
 
   return status;
+}
+
+/**
+ * 项目最近进展：
+ * 1) Git 仓库：最近 commit 时间 / 摘要 + 脏改动数；
+ * 2) 非 Git 目录（网文、素材）：目录内最近修改文件；
+ * 3) 目录不存在：回退到关联任务或项目 updated_at。
+ */
+export async function readProjectProgress(
+  project: Project,
+  tasks: Task[] = []
+): Promise<ProjectProgress> {
+  const targetPath = expandHomePath(project.path);
+  const stat = await fs.promises.stat(targetPath).catch(() => null);
+
+  if (stat?.isDirectory()) {
+    const status = await inspectGitRepo(targetPath);
+    if (status.isRepo) {
+      let summary = "";
+      let at: string | undefined;
+      try {
+        const raw = await runGit(targetPath, ["log", "-1", "--format=%cI%x00%s"]);
+        const [committedAt, message] = raw.split("\0");
+        at = committedAt || undefined;
+        summary = message || "";
+      } catch {
+        summary = "";
+      }
+      return {
+        projectId: project.id,
+        source: "git",
+        at,
+        summary: summary || status.error || "已初始化仓库，尚无提交",
+        dirtyCount: status.dirtyCount,
+      };
+    }
+
+    const latest = await findLatestFile(targetPath, { maxDepth: 2 });
+    if (latest) {
+      return {
+        projectId: project.id,
+        source: "directory",
+        at: latest.mtime,
+        summary: `最近修改：${latest.name}`,
+      };
+    }
+    return { projectId: project.id, source: "none", summary: "目录为空或不可读" };
+  }
+
+  const projectTasks = tasks
+    .filter((task) => task.project_id === project.id)
+    .sort((a, b) => (b.completed_at || b.updated_at).localeCompare(a.completed_at || a.updated_at));
+  const latestTask = projectTasks.find((task) => task.completed_at) ?? projectTasks[0];
+  if (latestTask) {
+    return {
+      projectId: project.id,
+      source: "task",
+      at: latestTask.completed_at || latestTask.updated_at,
+      summary: latestTask.completed_at ? `最近完成：${latestTask.title}` : `最近任务：${latestTask.title}`,
+    };
+  }
+
+  return {
+    projectId: project.id,
+    source: "none",
+    at: project.updated_at || project.created_at,
+    summary: "暂无进展记录",
+  };
 }
 
 export interface GitContextSections {

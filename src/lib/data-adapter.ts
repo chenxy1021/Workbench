@@ -6,27 +6,37 @@ import {
   AIPrompt,
   AgentCliStatus,
   ApiResponse,
+  Automation,
   BackupSyncResult,
   Bookmark,
   ExportPayload,
   FeedSnapshot,
   FeedSource,
   FocusDay,
+  Goal,
   ImportPayload,
   ImportResult,
   InboxItem,
   InboxTarget,
   ListeningPort,
+  NewAutomationInput,
   NewBookmarkInput,
+  NewGoalInput,
   NewNoteInput,
   NewProjectInput,
   NewPromptInput,
+  NewResearchInput,
+  NewResourceInput,
+  MulticaTasksResult,
   NewTaskInput,
   Note,
   Project,
   ProjectContextPayload,
   ProjectGitStatus,
+  ProjectProgress,
   ProjectScriptsPayload,
+  ResearchItem,
+  Resource,
   SearchResult,
   SystemStats,
   Task,
@@ -67,8 +77,11 @@ export interface DataAdapter {
   projects: {
     list(): Promise<Project[]>;
     create(input: NewProjectInput): Promise<Project>;
+    update(input: Partial<Project> & { id: number }): Promise<Project>;
     /** 记录一次「打开」，用于最近使用排序 */
     touch(id: number): Promise<void>;
+    /** 最近进展：Git 提交 / 非 Git 目录最近文件 / 任务回退 */
+    progress(id?: number): Promise<ProjectProgress[]>;
     remove(id: number): Promise<void>;
     git(id?: number): Promise<ProjectGitStatus[]>;
     context(id: number): Promise<ProjectContextPayload>;
@@ -101,6 +114,10 @@ export interface DataAdapter {
     record(taskId: number | null, seconds: number): Promise<void>;
     stats(days?: number): Promise<FocusDay[]>;
   };
+  multica: {
+    /** 只读读取本机 multica CLI 的任务列表 */
+    tasks(): Promise<MulticaTasksResult>;
+  };
   inbox: {
     list(): Promise<InboxItem[]>;
     create(content: string): Promise<InboxItem>;
@@ -126,6 +143,30 @@ export interface DataAdapter {
   feeds: {
     get(): Promise<FeedSnapshot>;
     save(sources: FeedSource[]): Promise<FeedSnapshot>;
+  };
+  automations: {
+    list(): Promise<Automation[]>;
+    create(input: NewAutomationInput): Promise<Automation>;
+    update(input: Partial<Automation> & { id: number }): Promise<Automation>;
+    remove(id: number): Promise<void>;
+  };
+  goals: {
+    list(): Promise<Goal[]>;
+    create(input: NewGoalInput): Promise<Goal>;
+    update(input: Partial<Goal> & { id: number }): Promise<Goal>;
+    remove(id: number): Promise<void>;
+  };
+  research: {
+    list(): Promise<ResearchItem[]>;
+    create(input: NewResearchInput): Promise<ResearchItem>;
+    update(input: Partial<ResearchItem> & { id: number }): Promise<ResearchItem>;
+    remove(id: number): Promise<void>;
+  };
+  resources: {
+    list(): Promise<Resource[]>;
+    create(input: NewResourceInput): Promise<Resource>;
+    update(input: Partial<Resource> & { id: number }): Promise<Resource>;
+    remove(id: number): Promise<void>;
   };
   data: {
     exportJson(): Promise<ExportPayload>;
@@ -220,9 +261,14 @@ export const httpAdapter: DataAdapter = {
   projects: {
     list: () => request<Project[]>("/api/projects"),
     create: (input) => request<Project>("/api/projects", jsonBody("POST", input)),
+    update: (input) => request<Project>("/api/projects", jsonBody("PATCH", input)),
     touch: async (id) => {
       await request("/api/projects", jsonBody("PATCH", { id }));
     },
+    progress: (id) =>
+      request<ProjectProgress[]>(
+        id == null ? "/api/projects/progress" : `/api/projects/progress?id=${id}`
+      ),
     remove: async (id) => {
       await request(`/api/projects?id=${id}`, { method: "DELETE" });
     },
@@ -260,6 +306,9 @@ export const httpAdapter: DataAdapter = {
       await request("/api/focus", jsonBody("POST", { taskId, seconds }));
     },
     stats: (days = 84) => request<FocusDay[]>(`/api/focus?days=${days}`),
+  },
+  multica: {
+    tasks: () => request<MulticaTasksResult>("/api/multica/tasks"),
   },
   inbox: {
     list: () => request<InboxItem[]>("/api/inbox"),
@@ -304,6 +353,38 @@ export const httpAdapter: DataAdapter = {
     get: () => request<FeedSnapshot>("/api/feeds"),
     save: (sources) => request<FeedSnapshot>("/api/feeds", jsonBody("PUT", { sources })),
   },
+  automations: {
+    list: () => request<Automation[]>("/api/automations"),
+    create: (input) => request<Automation>("/api/automations", jsonBody("POST", input)),
+    update: (input) => request<Automation>("/api/automations", jsonBody("PATCH", input)),
+    remove: async (id) => {
+      await request(`/api/automations?id=${id}`, { method: "DELETE" });
+    },
+  },
+  goals: {
+    list: () => request<Goal[]>("/api/goals"),
+    create: (input) => request<Goal>("/api/goals", jsonBody("POST", input)),
+    update: (input) => request<Goal>("/api/goals", jsonBody("PATCH", input)),
+    remove: async (id) => {
+      await request(`/api/goals?id=${id}`, { method: "DELETE" });
+    },
+  },
+  research: {
+    list: () => request<ResearchItem[]>("/api/research"),
+    create: (input) => request<ResearchItem>("/api/research", jsonBody("POST", input)),
+    update: (input) => request<ResearchItem>("/api/research", jsonBody("PATCH", input)),
+    remove: async (id) => {
+      await request(`/api/research?id=${id}`, { method: "DELETE" });
+    },
+  },
+  resources: {
+    list: () => request<Resource[]>("/api/resources"),
+    create: (input) => request<Resource>("/api/resources", jsonBody("POST", input)),
+    update: (input) => request<Resource>("/api/resources", jsonBody("PATCH", input)),
+    remove: async (id) => {
+      await request(`/api/resources?id=${id}`, { method: "DELETE" });
+    },
+  },
   search: (q, signal) =>
     request<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
   settings: {
@@ -340,14 +421,19 @@ export const httpAdapter: DataAdapter = {
       request<BackupSyncResult>("/api/data/sync", jsonBody("POST", { repoPath })),
   },
   bootstrap: async () => {
-    const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([
-      request<Bookmark[]>("/api/bookmarks"),
-      request<Task[]>("/api/tasks"),
-      request<Note[]>("/api/notes"),
-      request<Project[]>("/api/projects"),
-      request<AIPrompt[]>("/api/prompts"),
-    ]);
-    return { bookmarks, tasks, notes, projects, prompts };
+    const [bookmarks, tasks, notes, projects, prompts, automations, goals, research, resources] =
+      await Promise.all([
+        request<Bookmark[]>("/api/bookmarks"),
+        request<Task[]>("/api/tasks"),
+        request<Note[]>("/api/notes"),
+        request<Project[]>("/api/projects"),
+        request<AIPrompt[]>("/api/prompts"),
+        request<Automation[]>("/api/automations"),
+        request<Goal[]>("/api/goals"),
+        request<ResearchItem[]>("/api/research"),
+        request<Resource[]>("/api/resources"),
+      ]);
+    return { bookmarks, tasks, notes, projects, prompts, automations, goals, research, resources };
   },
 };
 

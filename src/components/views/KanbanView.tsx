@@ -24,6 +24,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   DetailItem,
   NewTaskInput,
+  Project,
   Task,
   TaskPriority,
   TaskStatus,
@@ -36,6 +37,7 @@ import {
 
 interface KanbanViewProps {
   tasks: Task[];
+  projects?: Project[];
   onAddTask: (data: NewTaskInput) => void;
   onUpdateTask: (data: Partial<Task> & { id: number }) => void;
   onDeleteTask: (id: number) => void;
@@ -63,12 +65,14 @@ function dueLabel(task: Task): { text: string; tone: string } | null {
 
 function SortableTaskCard({
   task,
+  projectName,
   focusTaskId,
   onStartFocus,
   onDelete,
   onOpenDetail,
 }: {
   task: Task;
+  projectName?: string;
   focusTaskId: number | null;
   onStartFocus: (task: Task) => void;
   onDelete: (id: number) => void;
@@ -104,7 +108,11 @@ function SortableTaskCard({
     >
       <div
         onClick={() => onOpenDetail?.({ kind: "task", item: task })}
-        className="p-4 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line transition-all space-y-2.5 group shadow-sm cursor-pointer"
+        className={`p-4 rounded-2xl bg-surface-1 hover:bg-surface-2 border transition-all space-y-2.5 group shadow-sm cursor-pointer ${
+          due?.tone === "text-red-400"
+            ? "border-red-500/35 hover:border-red-500/50 bg-red-500/5"
+            : "border-line-subtle hover:border-line"
+        }`}
       >
         <div className="flex items-start justify-between gap-2">
           <h4 className="text-xs font-semibold text-fg-strong leading-relaxed">{task.title}</h4>
@@ -138,6 +146,11 @@ function SortableTaskCard({
         )}
 
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {projectName && (
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-2 text-fg-muted border border-line-subtle truncate max-w-[9rem]">
+              {projectName}
+            </span>
+          )}
           <span
             className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${priorityBadge(task.priority)}`}
           >
@@ -190,6 +203,7 @@ function SortableTaskCard({
 function KanbanColumn({
   column,
   tasks,
+  projects,
   focusTaskId,
   onStartFocus,
   onDelete,
@@ -197,6 +211,7 @@ function KanbanColumn({
 }: {
   column: (typeof COLUMNS)[number];
   tasks: Task[];
+  projects?: Project[];
   focusTaskId: number | null;
   onStartFocus: (task: Task) => void;
   onDelete: (id: number) => void;
@@ -238,6 +253,9 @@ function KanbanColumn({
               <SortableTaskCard
                 key={task.id}
                 task={task}
+                projectName={
+                  projects?.find((project) => project.id === task.project_id)?.name
+                }
                 focusTaskId={focusTaskId}
                 onStartFocus={onStartFocus}
                 onDelete={onDelete}
@@ -253,6 +271,7 @@ function KanbanColumn({
 
 export function KanbanView({
   tasks,
+  projects,
   onAddTask,
   onUpdateTask,
   onDeleteTask,
@@ -264,7 +283,15 @@ export function KanbanView({
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [tags, setTags] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [projectFilter, setProjectFilter] = useState<"all" | "none" | number>("all");
   const focus = useFocusTimer();
+
+  const visibleTasks = tasks.filter((task) => {
+    if (projectFilter === "all") return true;
+    if (projectFilter === "none") return task.project_id == null;
+    return task.project_id === projectFilter;
+  });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -295,12 +322,14 @@ export function KanbanView({
       tags: tags.trim(),
       status: "todo",
       due_date: dueDate || null,
+      project_id: projectId ? Number(projectId) : null,
     });
 
     setTitle("");
     setDescription("");
     setTags("");
     setDueDate("");
+    setProjectId("");
     setIsAddModalOpen(false);
   };
 
@@ -317,13 +346,33 @@ export function KanbanView({
           </div>
         </div>
 
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20 flex items-center gap-1.5 shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>新建任务</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <select
+            value={String(projectFilter)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setProjectFilter(
+                value === "all" ? "all" : value === "none" ? "none" : Number(value)
+              );
+            }}
+            className="bg-surface-solid border border-line rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+          >
+            <option value="all">全部项目</option>
+            <option value="none">未归属项目</option>
+            {(projects ?? []).map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20 flex items-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>新建任务</span>
+          </button>
+        </div>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
@@ -332,7 +381,8 @@ export function KanbanView({
             <KanbanColumn
               key={column.id}
               column={column}
-              tasks={tasks.filter((task) => task.status === column.id)}
+              tasks={visibleTasks.filter((task) => task.status === column.id)}
+              projects={projects}
               focusTaskId={focus.taskId}
               onStartFocus={(task) => startFocus(task, 25)}
               onDelete={onDeleteTask}
@@ -411,16 +461,35 @@ export function KanbanView({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                  截止日期（可选）
-                </label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(event) => setDueDate(event.target.value)}
-                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
+                    所属项目（可选）
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={(event) => setProjectId(event.target.value)}
+                    className="w-full bg-surface-solid border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+                  >
+                    <option value="">未归属</option>
+                    {(projects ?? []).map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
+                    截止日期（可选）
+                  </label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(event) => setDueDate(event.target.value)}
+                    className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4">

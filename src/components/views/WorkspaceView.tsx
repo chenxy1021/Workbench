@@ -41,18 +41,27 @@ import { getDataAdapter } from "@/lib/data-adapter";
 import { usePorts } from "@/lib/hooks/usePorts";
 import { useProjectScripts } from "@/lib/hooks/useProjectScripts";
 import { useFeeds } from "@/lib/hooks/useFeeds";
-import { AIConfigView, FeedSourceType } from "@/types/workbench";
+import {
+  AIConfigView,
+  FeedSourceType,
+  ProjectProgress,
+  ProjectStatus,
+  Task,
+} from "@/types/workbench";
 
 type NotifyType = "success" | "error" | "info";
 
 interface WorkspaceViewProps {
   projects: Project[];
+  tasks?: Task[];
   prompts: AIPrompt[];
   projectGit: ProjectGitStatus[];
   projectGitError: string | null;
+  projectProgress?: ProjectProgress[];
   gitRefreshingIds: ReadonlySet<number>;
   onOpenProject: (proj: Project, app?: string) => void;
   onAddProject: (data: NewProjectInput) => void;
+  onUpdateProject?: (data: Partial<Project> & { id: number }) => void | Promise<void>;
   onDeleteProject: (id: number) => void;
   onAddPrompt: (data: NewPromptInput) => void;
   onDeletePrompt: (id: number) => void;
@@ -146,14 +155,112 @@ function ProjectGitRow({
   );
 }
 
+const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  active: "在做",
+  wrapping: "收尾",
+  stalled: "停滞",
+  paused: "搁置",
+  archived: "归档",
+};
+
+function ProjectMeta({
+  project,
+  tasks,
+  progress,
+  onUpdate,
+}: {
+  project: Project;
+  tasks: Task[];
+  progress?: ProjectProgress;
+  onUpdate?: (data: Partial<Project> & { id: number }) => void | Promise<void>;
+}) {
+  const projectTasks = tasks.filter((task) => task.project_id === project.id);
+  const doneCount = projectTasks.filter((task) => task.status === "done").length;
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <select
+          value={project.status}
+          onChange={(event) =>
+            void onUpdate?.({ id: project.id, status: event.target.value as ProjectStatus })
+          }
+          className={`text-[10px] px-2 py-0.5 rounded-full border outline-none bg-surface-2 ${
+            project.status === "active"
+              ? "text-emerald-300 border-emerald-500/30"
+              : project.status === "wrapping"
+                ? "text-blue-300 border-blue-500/30"
+                : project.status === "stalled"
+                  ? "text-amber-300 border-amber-500/30"
+                  : "text-fg-subtle border-line-subtle"
+          }`}
+        >
+          {(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map((status) => (
+            <option key={status} value={status}>
+              {PROJECT_STATUS_LABELS[status]}
+            </option>
+          ))}
+        </select>
+        <span className="text-[10px] text-fg-subtle">
+          任务 {doneCount}/{projectTasks.length} 完成
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-fg-subtle shrink-0">下一步</span>
+        <input
+          key={`${project.id}:${project.next_step}`}
+          defaultValue={project.next_step}
+          placeholder="一句可执行的下一步，回车保存"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (value !== project.next_step) {
+              void onUpdate?.({ id: project.id, next_step: value });
+            }
+          }}
+          className={`flex-1 min-w-0 bg-transparent border-b py-1 text-[11px] outline-none ${
+            project.next_step
+              ? "border-line-subtle focus:border-blue-500 text-fg"
+              : "border-amber-500/40 focus:border-amber-400 text-amber-200 placeholder:text-amber-300/50"
+          }`}
+        />
+      </div>
+
+      {progress && (
+        <div className="flex items-center gap-1.5 text-[10px] text-fg-subtle">
+          <span className="shrink-0 text-fg-subtle">最近进展</span>
+          <span className="truncate text-fg-muted">{progress.summary || "暂无记录"}</span>
+          {progress.at && (
+            <span className="ml-auto font-mono shrink-0">
+              {new Date(progress.at).toLocaleDateString("zh-CN")}
+            </span>
+          )}
+          {typeof progress.dirtyCount === "number" && progress.dirtyCount > 0 && (
+            <span className="text-amber-300 shrink-0">{progress.dirtyCount} 处未提交</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function WorkspaceView({
   projects,
+  tasks = [],
   prompts,
   projectGit,
   projectGitError,
+  projectProgress = [],
   gitRefreshingIds,
   onOpenProject,
   onAddProject,
+  onUpdateProject,
   onDeleteProject,
   onAddPrompt,
   onDeletePrompt,
@@ -583,6 +690,13 @@ export function WorkspaceView({
                     onRefresh={() => onRefreshGit(proj.id)}
                   />
                 )}
+
+                <ProjectMeta
+                  project={proj}
+                  tasks={tasks}
+                  progress={projectProgress.find((item) => item.projectId === proj.id)}
+                  onUpdate={onUpdateProject}
+                />
 
                 {(scriptsByProject.get(proj.id) ?? []).length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">

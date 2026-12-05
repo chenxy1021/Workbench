@@ -1,6 +1,11 @@
 import { dbService, apiSuccess, apiError, getErrorMessage } from "@/lib/db";
 import { expandHomePath } from "@/lib/git";
-import { parseBody, parseIdParam, projectCreateSchema, projectTouchSchema } from "@/lib/validation";
+import {
+  parseBody,
+  parseIdParam,
+  projectCreateSchema,
+  projectUpdateSchema,
+} from "@/lib/validation";
 import fs from "node:fs";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +34,14 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const parsed = parseBody(projectTouchSchema, await req.json());
+    const parsed = parseBody(projectUpdateSchema, await req.json());
     if (!parsed.ok) return apiError(parsed.error);
-    dbService.projects.touch(parsed.data.id);
-    return apiSuccess({ updated: true });
+    const { id, ...rest } = parsed.data;
+    if (Object.keys(rest).length === 0) {
+      dbService.projects.touch(id);
+      return apiSuccess({ updated: true });
+    }
+    return apiSuccess(dbService.projects.update(id, rest));
   } catch (error) {
     return apiError(getErrorMessage(error), 500);
   }

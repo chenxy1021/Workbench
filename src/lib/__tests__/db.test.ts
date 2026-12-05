@@ -78,7 +78,7 @@ describe("数据库初始化与增量迁移", () => {
     const { getDb } = await import("@/lib/db");
     const db = getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(4);
+    expect(db.pragma("user_version", { simple: true })).toBe(5);
 
     const objects = (
       db.prepare("SELECT name, type FROM sqlite_master").all() as {
@@ -110,7 +110,7 @@ describe("数据库初始化与增量迁移", () => {
     const reopened = await import("@/lib/db");
     const db = reopened.getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(4);
+    expect(db.pragma("user_version", { simple: true })).toBe(5);
     expect(reopened.dbService.bookmarks.getAll()).toHaveLength(bookmarkCount);
     expect(reopened.dbService.notes.getAll()).toHaveLength(noteCount);
   });
@@ -123,7 +123,7 @@ describe("数据库初始化与增量迁移", () => {
     const { getDb, dbService } = await import("@/lib/db");
     const db = getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(4);
+    expect(db.pragma("user_version", { simple: true })).toBe(5);
     const tables = (
       db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
         name: string;

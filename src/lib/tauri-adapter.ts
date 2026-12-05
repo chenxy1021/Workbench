@@ -4,16 +4,22 @@ import type {
   AIConfigView,
   AIPrompt,
   AgentCliStatus,
+  Automation,
   BackupSyncResult,
   Bookmark,
   FeedSnapshot,
   FocusDay,
+  Goal,
   InboxItem,
   InboxTarget,
   ListeningPort,
+  MulticaTasksResult,
   Note,
   Project,
+  ProjectProgress,
   ProjectScriptsPayload,
+  ResearchItem,
+  Resource,
   Task,
   WorkbenchInitialData,
 } from "@/types/workbench";
@@ -102,9 +108,11 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
     projects: {
       list: () => cmd("list_projects"),
       create: (input) => cmd("create_project", { input }),
+      update: (input) => cmd("update_project", { input }),
       touch: async (id) => {
         await cmd("touch_project", { id });
       },
+      progress: (id) => cmd<ProjectProgress[]>("project_progress", { id: id ?? null }),
       remove: async (id) => {
         await cmd("delete_project", { id });
       },
@@ -176,6 +184,42 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       get: () => cmd<FeedSnapshot>("get_feeds"),
       save: (sources) => cmd<FeedSnapshot>("save_feeds", { sources }),
     },
+    automations: {
+      list: () => cmd<Automation[]>("list_automations"),
+      create: (input) => cmd<Automation>("create_automation", { input }),
+      update: (input) => cmd<Automation>("update_automation", { input }),
+      remove: async (id) => {
+        await cmd("delete_automation", { id });
+      },
+    },
+    goals: {
+      list: () => cmd<Goal[]>("list_goals"),
+      create: (input) => cmd<Goal>("create_goal", { input }),
+      update: (input) => cmd<Goal>("update_goal", { input }),
+      remove: async (id) => {
+        await cmd("delete_goal", { id });
+      },
+    },
+    research: {
+      list: () => cmd<ResearchItem[]>("list_research"),
+      create: (input) => cmd<ResearchItem>("create_research", { input }),
+      update: (input) => cmd<ResearchItem>("update_research", { input }),
+      remove: async (id) => {
+        await cmd("delete_research", { id });
+      },
+    },
+    resources: {
+      list: () => cmd<Resource[]>("list_resources"),
+      create: (input) => cmd<Resource>("create_resource", { input }),
+      update: (input) => cmd<Resource>("update_resource", { input }),
+      remove: async (id) => {
+        await cmd("delete_resource", { id });
+      },
+    },
+    multica: {
+      // Rust 侧同样只调用固定参数的 `multica issue list --output json`
+      tasks: () => cmd<MulticaTasksResult>("list_multica_tasks"),
+    },
     search: (q, signal) => withAbort(cmd("search", { q }), signal),
     settings: {
       getAll: () => cmd("get_settings"),
@@ -193,14 +237,19 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       syncBackup: (repoPath) => cmd<BackupSyncResult>("sync_backup", { repoPath }),
     },
     bootstrap: async (): Promise<WorkbenchInitialData> => {
-      const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([
-        cmd<Bookmark[]>("list_bookmarks"),
-        cmd<Task[]>("list_tasks"),
-        cmd<Note[]>("list_notes"),
-        cmd<Project[]>("list_projects"),
-        cmd<AIPrompt[]>("list_prompts"),
-      ]);
-      return { bookmarks, tasks, notes, projects, prompts };
+      const [bookmarks, tasks, notes, projects, prompts, automations, goals, research, resources] =
+        await Promise.all([
+          cmd<Bookmark[]>("list_bookmarks"),
+          cmd<Task[]>("list_tasks"),
+          cmd<Note[]>("list_notes"),
+          cmd<Project[]>("list_projects"),
+          cmd<AIPrompt[]>("list_prompts"),
+          cmd<Automation[]>("list_automations"),
+          cmd<Goal[]>("list_goals"),
+          cmd<ResearchItem[]>("list_research"),
+          cmd<Resource[]>("list_resources"),
+        ]);
+      return { bookmarks, tasks, notes, projects, prompts, automations, goals, research, resources };
     },
   };
 }

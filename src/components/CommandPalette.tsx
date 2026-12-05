@@ -15,12 +15,21 @@ import {
   ClipboardPaste,
   CornerDownLeft,
   Inbox,
+  Sun,
+  Activity,
+  Target,
+  BookOpen,
+  KeyRound,
+  Pin,
+  RefreshCw,
+  Telescope,
 } from "lucide-react";
 import {
   Bookmark,
   DetailItem,
   NavTab,
   NewNoteInput,
+  NewResearchInput,
   NewTaskInput,
   Note,
   Project,
@@ -58,6 +67,8 @@ interface CommandPaletteProps {
   onOpenBookmark?: (bm: Bookmark) => void;
   onAddTask: (data: NewTaskInput) => void | Promise<void>;
   onAddNote: (data: NewNoteInput) => void | Promise<void>;
+  onCreateResearch?: (data: NewResearchInput) => void | Promise<unknown>;
+  onRefreshAll?: () => void | Promise<void>;
   onOpenDetail?: (item: DetailItem) => void;
   onNotify?: (message: string, type?: "success" | "error") => void;
 }
@@ -100,6 +111,27 @@ function parseNoteVerb(raw: string): { title: string } | null {
   return { title: (match[1] ?? "").trim() };
 }
 
+/** 解析 `d 标题`：钉为今日 3 件（本地自然日） */
+function parsePinVerb(raw: string): { title: string } | null {
+  const match = raw.match(/^d(?:\s+([\s\S]*))?$/);
+  if (!match) return null;
+  return { title: (match[1] ?? "").trim() };
+}
+
+/** 解析 `r 问题`：记一条调研 */
+function parseResearchVerb(raw: string): { question: string } | null {
+  const match = raw.match(/^r(?:\s+([\s\S]*))?$/);
+  if (!match) return null;
+  return { question: (match[1] ?? "").trim() };
+}
+
+function todayKey(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 export function CommandPalette({
   isOpen,
   onOpen,
@@ -113,6 +145,8 @@ export function CommandPalette({
   onOpenBookmark,
   onAddTask,
   onAddNote,
+  onCreateResearch,
+  onRefreshAll,
   onOpenDetail,
   onNotify,
 }: CommandPaletteProps) {
@@ -169,6 +203,71 @@ export function CommandPalette({
 
   const defaultActions: CommandItem[] = [
     {
+      id: "nav-today",
+      title: "跳转到: 今日",
+      subtitle: "今日 3 件、到期任务与异常提醒",
+      icon: <Sun className="w-4 h-4 text-amber-400" />,
+      action: () => onNavigateTab("today"),
+    },
+    {
+      id: "nav-projects",
+      title: "跳转到: 项目",
+      subtitle: "项目卡片 / 任务看板，一眼看到最近进展",
+      icon: <FolderGit2 className="w-4 h-4 text-amber-400" />,
+      action: () => onNavigateTab("projects"),
+    },
+    {
+      id: "nav-automations",
+      title: "查自动化状态",
+      subtitle: "7 条自动线的最近运行、产出与健康灯",
+      icon: <Activity className="w-4 h-4 text-emerald-400" />,
+      action: () => onNavigateTab("automations"),
+    },
+    {
+      id: "nav-goals",
+      title: "跳转到: 目标",
+      subtitle: "数值目标的当前值、目标值与截止时间",
+      icon: <Target className="w-4 h-4 text-blue-400" />,
+      action: () => onNavigateTab("goals"),
+    },
+    {
+      id: "nav-research",
+      title: "跳转到: 调研",
+      subtitle: "问题、来源、结论与裁决",
+      icon: <BookOpen className="w-4 h-4 text-violet-400" />,
+      action: () => onNavigateTab("research"),
+    },
+    {
+      id: "nav-resources",
+      title: "跳转到: 资源",
+      subtitle: "服务器、账号、API 凭证位置与到期提醒",
+      icon: <KeyRound className="w-4 h-4 text-cyan-400" />,
+      action: () => onNavigateTab("resources"),
+    },
+    {
+      id: "refresh-all",
+      title: "立即同步",
+      subtitle: "重新拉取任务、项目、自动化、目标、调研与资源",
+      icon: <RefreshCw className="w-4 h-4 text-fg-muted" />,
+      action: () => {
+        void onRefreshAll?.();
+      },
+    },
+    {
+      id: "nav-multica",
+      title: "打开 Multica 任务视图",
+      subtitle: "进行中 / 已完成筛选，只统计数量，可打开任务目录",
+      icon: <Activity className="w-4 h-4 text-indigo-400" />,
+      action: () => onNavigateTab("multica"),
+    },
+    {
+      id: "nav-content-calendar",
+      title: "打开内容日历",
+      subtitle: "按天查看头条 / Threads / 成片任务",
+      icon: <BookOpen className="w-4 h-4 text-cyan-400" />,
+      action: () => onNavigateTab("content-calendar"),
+    },
+    {
       id: "nav-dashboard",
       title: "跳转到: 仪表盘",
       subtitle: "全局系统监控与便当盒聚合视图",
@@ -210,6 +309,8 @@ export function CommandPalette({
 
   const taskVerb = parseTaskVerb(trimmed);
   const noteVerb = parseNoteVerb(trimmed);
+  const pinVerb = parsePinVerb(trimmed);
+  const researchVerb = parseResearchVerb(trimmed);
 
   const saveClipboardNote = async (titleSeed: string) => {
     try {
@@ -248,6 +349,39 @@ export function CommandPalette({
           priority: taskVerb.priority,
           status: "todo",
         });
+      },
+    });
+  } else if (pinVerb) {
+    const hasTitle = pinVerb.title.length > 0;
+    searchResults.push({
+      id: "verb-pin",
+      title: hasTitle ? `钉为今日 3 件：${pinVerb.title}` : "钉为今日 3 件（继续输入标题）",
+      subtitle: hasTitle
+        ? "写入今日固定 3 件 · 回车创建"
+        : "例如：d 写完本周复盘；今日已满 3 件时会被拒绝",
+      icon: <Pin className="w-4 h-4 text-amber-400" />,
+      disabled: !hasTitle,
+      action: () => {
+        if (!hasTitle) return;
+        void onAddTask({
+          title: pinVerb.title,
+          priority: "high",
+          status: "todo",
+          pinned_date: todayKey(),
+        });
+      },
+    });
+  } else if (researchVerb) {
+    const hasQuestion = researchVerb.question.length > 0;
+    searchResults.push({
+      id: "verb-research",
+      title: hasQuestion ? `记一条调研：${researchVerb.question}` : "记一条调研（继续输入问题）",
+      subtitle: hasQuestion ? "裁决默认「待定」· 回车保存" : "例如：r 哪家对象存储更适合小站",
+      icon: <Telescope className="w-4 h-4 text-violet-400" />,
+      disabled: !hasQuestion || !onCreateResearch,
+      action: () => {
+        if (!hasQuestion || !onCreateResearch) return;
+        void onCreateResearch({ question: researchVerb.question, verdict: "pending" });
       },
     });
   } else if (noteVerb) {
@@ -516,7 +650,7 @@ export function CommandPalette({
                 </span>
                 <span className="hidden sm:inline">选中项目按 Tab 切 IDE</span>
                 <span className="hidden md:inline text-fg-faint">
-                  t 任务 · n 剪贴板
+                  t 任务 · d 钉今日 · r 调研 · n 剪贴板
                 </span>
               </div>
               <span className="flex items-center gap-1">

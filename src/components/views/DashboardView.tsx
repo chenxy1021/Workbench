@@ -30,6 +30,9 @@ import {
   StickyNote,
   BookmarkPlus,
   Trash2,
+  Sun,
+  Activity,
+  Target,
 } from "lucide-react";
 import {
   DndContext,
@@ -58,6 +61,8 @@ import { useAgentClis } from "@/lib/hooks/useAgentClis";
 import { useFocusStats } from "@/lib/hooks/useFocusStats";
 import { useInbox } from "@/lib/hooks/useInbox";
 import { useFeeds } from "@/lib/hooks/useFeeds";
+import { useAutomations } from "@/lib/hooks/useAutomations";
+import { useGoals } from "@/lib/hooks/useGoals";
 import { buildHeatmapCells, HEAT_LEVEL_CLASS } from "@/lib/focus-heatmap";
 import { formatFocusDuration } from "@/lib/hooks/useFocusTimer";
 import { getDataAdapter } from "@/lib/data-adapter";
@@ -86,6 +91,9 @@ const DEFAULT_ORDER: DashboardWidgetId[] = [
   "ports",
   "agents",
   "heatmap",
+  "today",
+  "automation-alerts",
+  "goals",
   "inbox",
   "feeds",
 ];
@@ -100,6 +108,9 @@ const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
   ports: "本地端口雷达",
   agents: "Agent CLI 状态",
   heatmap: "推进热力图",
+  today: "今日 3 件",
+  "automation-alerts": "自动化异常",
+  goals: "目标进度",
   inbox: "快速收件箱",
   feeds: "技术动态",
 };
@@ -114,6 +125,9 @@ const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
   ports: "md:col-span-6",
   agents: "md:col-span-6",
   heatmap: "md:col-span-12",
+  today: "md:col-span-4",
+  "automation-alerts": "md:col-span-4",
+  goals: "md:col-span-4",
   inbox: "md:col-span-6",
   feeds: "md:col-span-6",
 };
@@ -128,6 +142,9 @@ const WIDGET_CARD: Record<DashboardWidgetId, string> = {
   ports: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   agents: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   heatmap: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  today: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  "automation-alerts": "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  goals: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   inbox: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   feeds: "glass-card rounded-3xl p-6 flex flex-col justify-between",
 };
@@ -202,6 +219,19 @@ export function DashboardView({
   const focusStats = useFocusStats(84);
   const inbox = useInbox();
   const feeds = useFeeds();
+  const automations = useAutomations([], onNotify ?? (() => undefined));
+  const goals = useGoals([], onNotify ?? (() => undefined));
+
+  const todayKey = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
+  })();
+  const pinnedToday = tasks.filter((task) => task.pinned_date === todayKey);
+  const abnormalAutomations = automations.automations.filter(
+    (item) => item.health === "red" || item.health === "yellow"
+  );
 
   const heatCells = buildHeatmapCells(focusStats.data, 12);
   const totalFocusSeconds = focusStats.data.reduce((sum, day) => sum + day.focusSeconds, 0);
@@ -856,6 +886,150 @@ export function DashboardView({
             ))}
             多
           </span>
+        </div>
+      </>
+    ),
+
+    today: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
+              <Sun className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">今日 3 件</h3>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
+              {pinnedToday.length}/3
+            </span>
+          </div>
+          <button
+            onClick={() => onNavigateTab("today")}
+            className="text-[10px] text-fg-subtle hover:text-fg-strong"
+          >
+            打开今日 →
+          </button>
+        </div>
+        <div className="space-y-2 my-3">
+          {pinnedToday.length === 0 ? (
+            <p className="py-8 text-center text-xs text-fg-subtle">
+              还没钉今天的重点，去「今日」或看板钉选。
+            </p>
+          ) : (
+            pinnedToday.map((task) => (
+              <button
+                key={task.id}
+                onClick={() => onToggleTask(task)}
+                className="w-full flex items-center gap-2 p-2 rounded-xl bg-surface-1 hover:bg-surface-2 border border-line-subtle text-left"
+              >
+                {task.status === "done" ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <Circle className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
+                )}
+                <span
+                  className={`text-[11px] truncate ${
+                    task.status === "done" ? "line-through text-fg-subtle" : "text-fg-strong"
+                  }`}
+                >
+                  {task.title}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      </>
+    ),
+
+    "automation-alerts": (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+              <Activity className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">自动化异常</h3>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
+              {abnormalAutomations.length}
+            </span>
+          </div>
+          <button
+            onClick={() => onNavigateTab("automations")}
+            className="text-[10px] text-fg-subtle hover:text-fg-strong"
+          >
+            查看全部 →
+          </button>
+        </div>
+        <div className="space-y-2 my-3">
+          {abnormalAutomations.length === 0 ? (
+            <p className="py-8 text-center text-xs text-fg-subtle">全部自动化都在节律内。</p>
+          ) : (
+            abnormalAutomations.slice(0, 4).map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-2 p-2 rounded-xl bg-surface-1 border border-line-subtle"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    item.health === "red" ? "bg-red-400" : "bg-amber-400"
+                  }`}
+                />
+                <span className="text-[11px] text-fg-strong truncate">{item.name}</span>
+                <span className="ml-auto text-[10px] text-fg-subtle">
+                  {item.health === "red" ? "异常" : "偏慢"}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </>
+    ),
+
+    goals: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
+              <Target className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">目标进度</h3>
+          </div>
+          <button
+            onClick={() => onNavigateTab("goals")}
+            className="text-[10px] text-fg-subtle hover:text-fg-strong"
+          >
+            查看全部 →
+          </button>
+        </div>
+        <div className="space-y-2.5 my-3">
+          {goals.goals.length === 0 ? (
+            <p className="py-8 text-center text-xs text-fg-subtle">还没有数字目标。</p>
+          ) : (
+            goals.goals.slice(0, 4).map((goal) => {
+              const hasValue = goal.current_value !== null && goal.current_value !== undefined;
+              const percent = hasValue
+                ? Math.max(0, Math.min(100, (goal.current_value! / Math.max(goal.target_value, 1)) * 100))
+                : 0;
+              return (
+                <div key={goal.id} className="space-y-1">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-fg-strong truncate">{goal.title}</span>
+                    <span className="ml-auto text-fg-subtle font-mono">
+                      {hasValue ? goal.current_value : "待确认"} / {goal.target_value}
+                      {goal.unit}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        hasValue ? "bg-gradient-to-r from-violet-500 to-blue-400" : "bg-surface-3"
+                      }`}
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </>
     ),

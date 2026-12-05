@@ -1,0 +1,74 @@
+{
+  "_readme": "复制为 data/real-workspace.json 后填写真实数据。该文件只存在本机，已被 .gitignore 忽略。凭证只写「存在哪里」，绝不写密钥原文。",
+  "projects": [
+    {
+      "id": 1,
+      "name": "示例项目",
+      "path": "~/Desktop/mine/example",
+      "description": "填真实项目说明",
+      "category": "Frontend",
+      "ide": "Cursor",
+      "status": "active",
+      "next_step": "一句话下一步",
+      "kind": "code",
+      "last_opened": null,
+      "created_at": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "title": "示例任务",
+      "description": "",
+      "status": "todo",
+      "priority": "medium",
+      "tags": "",
+      "due_date": null,
+      "completed_at": null,
+      "focus_seconds": 0,
+      "project_id": 1,
+      "pinned_date": null,
+      "created_at": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "bookmarks": [],
+  "notes": [],
+  "prompts": [],
+  "inbox": [],
+  "focusSessions": [],
+  "automations": [
+    {
+      "name": "头条微头条",
+      "description": "每日自动发布",
+      "cadence_minutes": 1440,
+      "probe": "heartbeat_file",
+      "target": "toutiao",
+      "on_demand": 0,
+      "enabled": 1
+    }
+  ],
+  "goals": [
+    {
+      "title": "Threads 粉丝",
+      "current_value": null,
+      "target_value": 1000,
+      "unit": "粉",
+      "deadline": null,
+      "source": "Threads 后台（待接入）"
+    }
+  ],
+  "research": [],
+  "resources": [
+    {
+      "name": "示例服务器",
+      "type": "server",
+      "purpose": "部署站点",
+      "status": "unknown",
+      "credential_location": "1Password > infra > example",
+      "expires_at": null,
+      "open_url": null,
+      "project_id": 1
+    }
+  ],
+  "settings": {}
+}

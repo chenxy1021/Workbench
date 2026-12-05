@@ -4,20 +4,29 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { TopBar } from "@/components/TopBar";
-import { NavigationDock, NavTab } from "@/components/NavigationDock";
+import { NavigationDock } from "@/components/NavigationDock";
 import { CommandPalette } from "@/components/CommandPalette";
 import { DashboardView } from "@/components/views/DashboardView";
 import { LauncherView } from "@/components/views/LauncherView";
 import { KanbanView } from "@/components/views/KanbanView";
 import { NotesView } from "@/components/views/NotesView";
 import { WorkspaceView } from "@/components/views/WorkspaceView";
+import { TodayView } from "@/components/views/TodayView";
+import { ProjectsHubView } from "@/components/views/ProjectsHubView";
+import { AutomationsView } from "@/components/views/AutomationsView";
+import { GoalsView } from "@/components/views/GoalsView";
+import { ResearchView } from "@/components/views/ResearchView";
+import { ResourcesView } from "@/components/views/ResourcesView";
+import { MulticaTasksView } from "@/components/views/MulticaTasksView";
+import { ContentCalendarView } from "@/components/views/ContentCalendarView";
 import { ToastContainer } from "@/components/Toast";
 import { ItemDetailDrawer } from "@/components/ItemDetailDrawer";
 import { useWorkbench } from "@/lib/useWorkbench";
-import { DetailItem, WorkbenchInitialData } from "@/types/workbench";
+import { getExpiringResources } from "@/lib/resources";
+import { DetailItem, NavTab, WorkbenchInitialData } from "@/types/workbench";
 
 export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitialData | null }) {
-  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [activeTab, setActiveTab] = useState<NavTab>("today");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [commandSession, setCommandSession] = useState(0);
   const [detail, setDetail] = useState<DetailItem | null>(null);
@@ -30,6 +39,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
     prompts,
     projectGit,
     projectGitError,
+    projectProgress,
     gitRefreshingIds,
     isRefreshing,
     isBootstrapping,
@@ -47,15 +57,23 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
     deleteNote,
     openProject,
     addProject,
+    updateProject,
     deleteProject,
     addPrompt,
     deletePrompt,
+    automationsApi,
+    goalsApi,
+    researchApi,
+    resourcesApi,
     showToast,
     copyText,
     packProjectContext,
   } = useWorkbench(initialData);
 
-  const pendingTaskCount = tasks.filter((t) => t.status !== "done").length;
+  const automationAlerts = automationsApi.automations.filter(
+    (item) => item.health === "red" || item.health === "yellow"
+  ).length;
+  const resourceAlerts = getExpiringResources(resourcesApi.resources).length;
 
   const openCommand = () => {
     // 每次唤出都换一个 key，让命令面板以干净的搜索状态重新挂载
@@ -80,6 +98,140 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
 
       <main className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-8">
         <AnimatePresence mode="wait">
+          {activeTab === "today" && (
+            <motion.div
+              key="today"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <TodayView
+                tasks={tasks}
+                projects={projects}
+                automations={automationsApi.automations}
+                resources={resourcesApi.resources}
+                onUpdateTask={updateTask}
+                onUpdateProject={updateProject}
+                onNavigateTab={setActiveTab}
+                onOpenDetail={setDetail}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "projects" && (
+            <motion.div
+              key="projects"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ProjectsHubView
+                projects={projects}
+                tasks={tasks}
+                prompts={prompts}
+                projectGit={projectGit}
+                projectGitError={projectGitError}
+                projectProgress={projectProgress}
+                gitRefreshingIds={gitRefreshingIds}
+                onOpenProject={openProject}
+                onAddProject={addProject}
+                onUpdateProject={updateProject}
+                onDeleteProject={deleteProject}
+                onAddPrompt={addPrompt}
+                onDeletePrompt={deletePrompt}
+                onRefreshGit={refreshProjectGit}
+                onAddTask={addTask}
+                onUpdateTask={updateTask}
+                onDeleteTask={deleteTask}
+                onOpenDetail={setDetail}
+                onPackContext={packProjectContext}
+                onRefreshAll={fetchAll}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "automations" && (
+            <motion.div
+              key="automations"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AutomationsView
+                automations={automationsApi.automations}
+                onUpdate={automationsApi.update}
+                onCreate={automationsApi.create}
+                onRemove={automationsApi.remove}
+                onRefresh={automationsApi.reload}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "goals" && (
+            <motion.div
+              key="goals"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <GoalsView
+                goals={goalsApi.goals}
+                projects={projects}
+                onCreate={goalsApi.create}
+                onUpdate={goalsApi.update}
+                onRemove={goalsApi.remove}
+                onOpenProject={() => setActiveTab("projects")}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "research" && (
+            <motion.div
+              key="research"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ResearchView
+                research={researchApi.research}
+                onCreate={researchApi.create}
+                onUpdate={researchApi.update}
+                onRemove={researchApi.remove}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "resources" && (
+            <motion.div
+              key="resources"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ResourcesView
+                resources={resourcesApi.resources}
+                projects={projects}
+                onRefreshPorts={fetchAll}
+                onCreate={resourcesApi.create}
+                onUpdate={resourcesApi.update}
+                onRemove={resourcesApi.remove}
+                onCopy={copyText}
+                onNotify={showToast}
+              />
+            </motion.div>
+          )}
+
           {activeTab === "dashboard" && (
             <motion.div
               key="dashboard"
@@ -137,6 +289,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
             >
               <KanbanView
                 tasks={tasks}
+                projects={projects}
                 onAddTask={addTask}
                 onUpdateTask={updateTask}
                 onDeleteTask={deleteTask}
@@ -163,6 +316,30 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
             </motion.div>
           )}
 
+          {activeTab === "multica" && (
+            <motion.div
+              key="multica"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <MulticaTasksView onNotify={showToast} />
+            </motion.div>
+          )}
+
+          {activeTab === "content-calendar" && (
+            <motion.div
+              key="content-calendar"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ContentCalendarView tasks={tasks} onOpenDetail={setDetail} />
+            </motion.div>
+          )}
+
           {activeTab === "workspace" && (
             <motion.div
               key="workspace"
@@ -173,7 +350,10 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
             >
               <WorkspaceView
                 projects={projects}
+                tasks={tasks}
                 prompts={prompts}
+                projectProgress={projectProgress}
+                onUpdateProject={updateProject}
                 projectGit={projectGit}
                 projectGitError={projectGitError}
                 gitRefreshingIds={gitRefreshingIds}
@@ -196,8 +376,8 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
       <NavigationDock
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        taskCount={pendingTaskCount}
-        noteCount={notes.length}
+        automationAlerts={automationAlerts}
+        resourceAlerts={resourceAlerts}
       />
 
       <CommandPalette
@@ -217,6 +397,8 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
         onOpenBookmark={openBookmark}
         onAddTask={addTask}
         onAddNote={addNote}
+        onCreateResearch={researchApi.create}
+        onRefreshAll={fetchAll}
         onOpenDetail={setDetail}
         onNotify={showToast}
       />

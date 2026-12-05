@@ -10,6 +10,10 @@ import { useTasks } from "./hooks/useTasks";
 import { useNotes } from "./hooks/useNotes";
 import { usePrompts } from "./hooks/usePrompts";
 import { useProjects } from "./hooks/useProjects";
+import { useAutomations } from "./hooks/useAutomations";
+import { useGoals } from "./hooks/useGoals";
+import { useResearch } from "./hooks/useResearch";
+import { useResources } from "./hooks/useResources";
 import { setFocusRecordedHandler } from "./hooks/useFocusTimer";
 
 /**
@@ -24,6 +28,10 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
   const notesApi = useNotes(initialData?.notes ?? [], showToast);
   const projectsApi = useProjects(initialData?.projects ?? [], showToast);
   const promptsApi = usePrompts(initialData?.prompts ?? [], showToast);
+  const automationsApi = useAutomations(initialData?.automations ?? [], showToast);
+  const goalsApi = useGoals(initialData?.goals ?? [], showToast);
+  const researchApi = useResearch(initialData?.research ?? [], showToast);
+  const resourcesApi = useResources(initialData?.resources ?? [], showToast);
   const [isRefreshing, setIsRefreshing] = useState(false);
   // 纯静态导出（Tauri）没有服务端直出，bootstrap 完成前用于避免闪一下空状态
   const [isBootstrapping, setIsBootstrapping] = useState(initialData === null);
@@ -32,6 +40,10 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
   const { reload: reloadNotes, replace: replaceNotes } = notesApi;
   const { reload: reloadProjects, replace: replaceProjects } = projectsApi;
   const { reload: reloadPrompts, replace: replacePrompts } = promptsApi;
+  const { reload: reloadAutomations, replace: replaceAutomations } = automationsApi;
+  const { reload: reloadGoals, replace: replaceGoals } = goalsApi;
+  const { reload: reloadResearch, replace: replaceResearch } = researchApi;
+  const { reload: reloadResources, replace: replaceResources } = resourcesApi;
   const { prompts } = promptsApi;
 
   // 专注结束后刷新任务列表，让卡片上的累计时长立即更新
@@ -62,6 +74,10 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
         replaceNotes(data.notes);
         replaceProjects(data.projects);
         replacePrompts(data.prompts);
+        replaceAutomations(data.automations);
+        replaceGoals(data.goals);
+        replaceResearch(data.research);
+        replaceResources(data.resources);
       } catch (error) {
         if (!cancelled) showToast(errorMessage(error, "加载初始数据失败"), "error");
       } finally {
@@ -79,6 +95,10 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
     replaceNotes,
     replaceProjects,
     replacePrompts,
+    replaceAutomations,
+    replaceGoals,
+    replaceResearch,
+    replaceResources,
     showToast,
   ]);
 
@@ -140,11 +160,25 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
         reloadNotes(),
         reloadProjects(),
         reloadPrompts(),
+        reloadAutomations(),
+        reloadGoals(),
+        reloadResearch(),
+        reloadResources(),
       ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [reloadBookmarks, reloadTasks, reloadNotes, reloadProjects, reloadPrompts]);
+  }, [
+    reloadBookmarks,
+    reloadTasks,
+    reloadNotes,
+    reloadProjects,
+    reloadPrompts,
+    reloadAutomations,
+    reloadGoals,
+    reloadResearch,
+    reloadResources,
+  ]);
 
   return {
     ...bookmarksApi,
@@ -152,6 +186,10 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
     ...notesApi,
     ...projectsApi,
     ...promptsApi,
+    automationsApi,
+    goalsApi,
+    researchApi,
+    resourcesApi,
     toasts,
     isRefreshing,
     isBootstrapping,

@@ -49,9 +49,11 @@ src/lib/data-adapter.ts
 | `notes.remove(id)` | `delete_note` | `{ id }` | `null` |
 | `projects.list()` | `list_projects` | — | `Project[]` |
 | `projects.create(input)` | `create_project` | `{ input }` | `Project` |
+| `projects.update(input)` | `update_project` | `{ input }`（status / next_step / kind 等白名单字段） | `Project` |
 | `projects.touch(id)` | `touch_project` | `{ id }` | `null` |
 | `projects.remove(id)` | `delete_project` | `{ id }` | `null` |
 | `projects.git(id?)` | `project_git` | `{ id: number \| null }` | `ProjectGitStatus[]` |
+| `projects.progress(id?)` | `project_progress` | `{ id: number \| null }` | `ProjectProgress[]` |
 | `projects.context(id)` | `project_context` | `{ id }` | `ProjectContextPayload` |
 | `projects.scripts(id?)` | `project_scripts` | `{ id: number \| null }` | `ProjectScriptsPayload[]` |
 | `projects.runScript(id, script)` | `run_project_script` | `{ id, script }` | `null` |
@@ -84,8 +86,32 @@ src/lib/data-adapter.ts
 | `ai.commitMessage(projectId)` | `ai_commit_message` | `{ projectId }` | `{ text }` |
 | `feeds.get()` | `get_feeds` | — | `FeedSnapshot` |
 | `feeds.save(sources)` | `save_feeds` | `{ sources }` | `FeedSnapshot` |
+| `automations.list()` | `list_automations` | — | `Automation[]`（含探针健康状态） |
+| `automations.create(input)` | `create_automation` | `{ input }` | `Automation` |
+| `automations.update(input)` | `update_automation` | `{ input }` | `Automation` |
+| `automations.remove(id)` | `delete_automation` | `{ id }` | `null` |
+| `goals.list()` | `list_goals` | — | `Goal[]` |
+| `goals.create(input)` | `create_goal` | `{ input }` | `Goal` |
+| `goals.update(input)` | `update_goal` | `{ input }` | `Goal` |
+| `goals.remove(id)` | `delete_goal` | `{ id }` | `null` |
+| `research.list()` | `list_research` | — | `ResearchItem[]` |
+| `research.create(input)` | `create_research` | `{ input }` | `ResearchItem` |
+| `research.update(input)` | `update_research` | `{ input }` | `ResearchItem` |
+| `research.remove(id)` | `delete_research` | `{ id }` | `null` |
+| `resources.list()` | `list_resources` | — | `Resource[]` |
+| `resources.create(input)` | `create_resource` | `{ input }` | `Resource` |
+| `resources.update(input)` | `update_resource` | `{ input }` | `Resource` |
+| `resources.remove(id)` | `delete_resource` | `{ id }` | `null` |
+| `multica.tasks()` | `list_multica_tasks` | — | `MulticaTasksResult`（只读调用 `multica issue list --output json`） |
 
-> `bootstrap()` 没有单独的 Command：Web 端并行请求 5 个 list 接口，Tauri 端即并行调用 `list_bookmarks`、`list_tasks`、`list_notes`、`list_projects`、`list_prompts` 后按领域聚合。
+> `bootstrap()` 没有单独的 Command：Web 端并行请求 9 个 list 接口，Tauri 端即并行调用 `list_bookmarks`、`list_tasks`、`list_notes`、`list_projects`、`list_prompts`、`list_automations`、`list_goals`、`list_research`、`list_resources` 后按领域聚合。
+
+### 自动化探针与零密钥
+
+- `automations.probe` 三种形态：`heartbeat_file` 读取 `~/.workbench/heartbeats/<target>.json`（`lastRunAt` / `summary` 等字段）、`dir_mtime` 取目录内最新文件、`port` 复用端口雷达结果。探针只读，不执行目标脚本。
+- 健康判定是纯函数：暂停 → `paused`；按需 → `on_demand`；从未观测 → `gray`；≤1.5x 节律绿、>1.5x 黄、>3x 红。
+- 资源只保存 `credential_location`（例如 1Password 条目名），**不得**保存、展示或导出密钥原文；表单会拒绝 `sk-` / `ghp_` / `AKIA` / 私钥头等疑似 token，导出与导入脚本同样会拦截。复制按钮只复制 `open_url`。
+- Multica 视图只读：Rust 侧同样用固定参数 `Command::new(multica).args(["issue", "list", "--output", "json"])`，不解析写操作。
 
 错误处理：Command 返回 `Result<T, String>`，`invoke` 会 reject；`createTauriAdapter` 把 reject 收敛成 `Error(message)`，hooks 里已有的 `errorMessage(error, fallback)` 会直接展示该文案，行为与 Web 端读取 `ApiResponse.error` 一致。
 
@@ -107,6 +133,11 @@ src/lib/data-adapter.ts
 | `src/lib/ai.ts`（`fetch` 各厂商接口） | `reqwest`；OpenAI / Ollama 走 `/chat/completions`，Anthropic 走 `/v1/messages`；Key 存入 settings，读取接口只返回 `hasKey` |
 | `src/lib/feeds.ts`（RSS / GitHub releases） | `reqwest` 抓取并复用同一套正则解析；单源失败只记录错误，10 分钟内可缓存 |
 | `src/lib/backup-sync.ts` | `git add/commit/push` 仅针对 `workbench-backup.json`，不得带入仓库其它改动 |
+| `src/lib/automations.ts`（心跳 / 目录 / 端口探针） | `std::fs` 读心跳 JSON 与目录 mtime；端口复用 `list_ports`；不执行自动化脚本 |
+| `src/lib/recent-files.ts` | `std::fs::read_dir` 递归（限制深度与文件数），跳过 `.git` / `node_modules` / `.next` |
+| `src/lib/multica.ts`（`execFile`） | `Command::new(multica)` 固定参数、8 秒超时、输出上限；失败返回 `available: false` 而不是阻塞界面 |
+| `src/lib/content-calendar.ts` | 纯前端归类，Rust 侧无需实现 |
+| `scripts/import-real-data.mjs` | 桌面端可用 Rust 导入命令替代；仍需自动备份、单事务与密钥拦截 |
 | `src/app/api/search`（FTS5 trigram） | 同一个 SQLite 文件里执行同样的 `MATCH` 查询；trigram 分词在 rusqlite 下同样可用 |
 | `src/app/api/data/*`（`src/lib/backup.ts`） | 事务内批量插入；序列化用 `serde_json`，Markdown 拼接复用同一份模板 |
 | `src/app/page.tsx` 服务端直出 | Tauri 无 Node 进程，首屏改为客户端 shell：入口传 `initialData={null}`，`useWorkbench` 在挂载后调用 `DataAdapter.bootstrap()` 拉全量数据（期间 `isBootstrapping` 为 true），或由 `main.rs` 启动时预热并缓存 |

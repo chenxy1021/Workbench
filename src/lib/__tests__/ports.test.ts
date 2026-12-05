@@ -18,6 +18,10 @@ function project(id: number, name: string, root: string): Project {
     description: "",
     category: "Frontend",
     ide: "Cursor",
+    status: "active",
+    next_step: "",
+    kind: "code",
+    updated_at: "",
     created_at: "",
   };
 }

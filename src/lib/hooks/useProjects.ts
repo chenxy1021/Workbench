@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { NewProjectInput, Project, ProjectGitStatus } from "@/types/workbench";
+import { NewProjectInput, Project, ProjectGitStatus, ProjectProgress } from "@/types/workbench";
 import { getDataAdapter } from "@/lib/data-adapter";
 import { errorMessage, ShowToast } from "./types";
 
@@ -9,6 +9,7 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
   const [projects, setProjects] = useState<Project[]>(initial);
   const [projectGit, setProjectGit] = useState<ProjectGitStatus[]>([]);
   const [projectGitError, setProjectGitError] = useState<string | null>(null);
+  const [projectProgress, setProjectProgress] = useState<ProjectProgress[]>([]);
   const [gitRefreshingIds, setGitRefreshingIds] = useState<ReadonlySet<number>>(
     () => new Set()
   );
@@ -31,6 +32,12 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     } catch (error) {
       // 单独兜底：git 探测失败不能影响书签 / 任务 / 笔记等主数据
       setProjectGitError(errorMessage(error, "Git 状态读取失败"));
+    }
+
+    try {
+      setProjectProgress(await getDataAdapter().projects.progress());
+    } catch {
+      // 最近进展属于锦上添花，失败时静默降级
     }
   }, []);
 
@@ -88,6 +95,19 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     [showToast]
   );
 
+  const updateProject = useCallback(
+    async (data: Partial<Project> & { id: number }) => {
+      try {
+        const updated = await getDataAdapter().projects.update(data);
+        setProjects((prev) => prev.map((project) => (project.id === data.id ? updated : project)));
+        showToast("项目已更新");
+      } catch (error) {
+        showToast(errorMessage(error, "更新项目失败"), "error");
+      }
+    },
+    [showToast]
+  );
+
   const addProject = useCallback(
     async (data: NewProjectInput) => {
       try {
@@ -122,12 +142,14 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     projects,
     projectGit,
     projectGitError,
+    projectProgress,
     gitRefreshingIds,
     reload,
     replace,
     refreshProjectGit,
     openProject,
     addProject,
+    updateProject,
     deleteProject,
   };
 }

@@ -41,8 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local sqlite data
-/data/
+# local sqlite data（示例模板除外；真实 real-workspace.json 永不入库）
+/data/*
+!/data/real-workspace.example.json
 *.sqlite
 *.sqlite-journal
 
