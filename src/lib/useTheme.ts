@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark" | "system";
-export type ResolvedTheme = "light" | "dark";
+type ResolvedTheme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "workbench-theme";
+const THEME_STORAGE_KEY = "workbench-theme";
 
 const listeners = new Set<() => void>();
 
@@ -60,12 +60,12 @@ function prefersLight(): boolean {
   );
 }
 
-export function resolveTheme(theme: Theme): ResolvedTheme {
+function resolveTheme(theme: Theme): ResolvedTheme {
   if (theme === "system") return prefersLight() ? "light" : "dark";
   return theme;
 }
 
-export function applyTheme(theme: Theme): ResolvedTheme {
+function applyTheme(theme: Theme): ResolvedTheme {
   const resolved = resolveTheme(theme);
   const root = document.documentElement;
   root.classList.toggle("light", resolved === "light");
@@ -79,7 +79,6 @@ export function useTheme() {
   // external store: subscribing keeps the UI in sync without setState in an
   // effect (which would cause a cascading render on mount).
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const resolvedTheme = resolveTheme(theme);
 
   // Keep the DOM in sync with React state.
   useEffect(() => {
@@ -91,9 +90,5 @@ export function useTheme() {
     emit();
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme(resolveTheme(theme) === "light" ? "dark" : "light");
-  }, [theme, setTheme]);
-
-  return { theme, resolvedTheme, setTheme, toggleTheme };
+  return { theme, setTheme };
 }

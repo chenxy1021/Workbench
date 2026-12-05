@@ -24,16 +24,25 @@
 
 ## 🚀 启动与使用
 
-在项目根目录下：
+环境要求：Node.js 20+、pnpm 10+（`corepack enable` 可自动启用）。
 
 ```bash
-# 启动开发服务器
+# 安装依赖
+pnpm install
+
+# 启动开发服务器（默认 http://localhost:3000）
 pnpm dev
-# 或
-npm run dev
+
+# 代码检查 / 生产构建 / 生产启动
+pnpm lint
+pnpm build
+pnpm start
 ```
 
 浏览器访问：[http://localhost:3000](http://localhost:3000)
+
+### 数据存储
+所有数据保存在本地 SQLite 文件 `data/workbench.sqlite`，首次启动自动建表并写入示例数据。`data/` 已在 `.gitignore` 中忽略，不会被提交；备份时直接复制该文件即可。
 
 ### 常用快捷键
 - **`⌘ + K` / `Ctrl + K`**：唤醒全局聚焦搜索与命令面板
@@ -62,7 +71,8 @@ Workbench/
 │   │   └── page.tsx            # 工作台主入口
 │   ├── components/
 │   │   ├── AmbientBackground.tsx # 动态漂浮氛围光效
-│   │   ├── TopBar.tsx          # macOS 状态栏与实时时钟
+│   │   ├── TopBar.tsx          # macOS 状态栏、实时时钟与主题切换
+│   │   ├── ThemeToggle.tsx     # 浅色 / 深色 / 跟随系统主题菜单
 │   │   ├── NavigationDock.tsx  # 底部悬浮玻璃 Dock 栏
 │   │   ├── CommandPalette.tsx  # Raycast 风格全局命令面板
 │   │   ├── Toast.tsx           # 拟物提示消息组件
@@ -72,10 +82,15 @@ Workbench/
 │   │       ├── KanbanView.tsx    # 待办任务看板
 │   │       ├── NotesView.tsx     # 速记与代码备忘
 │   │       └── WorkspaceView.tsx # 本地工程与 AI 提示词
-│   └── lib/
-│       ├── db.ts               # SQLite 数据库单例与数据种子
-│       ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
-│       └── utils.ts            # 类名合并辅助函数
+│   ├── lib/
+│   │   ├── db.ts               # SQLite 数据库单例与数据种子
+│   │   ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
+│   │   ├── useTheme.ts         # 主题状态（localStorage + 系统偏好）
+│   │   └── useWorkbench.ts     # 工作台数据与增删改查 Hook
+│   └── types/
+│       └── workbench.ts        # 全局类型定义
+├── scripts/
+│   └── i18n-next-devtools.mjs  # Next.js 开发工具面板汉化
 └── package.json
 ```
 
