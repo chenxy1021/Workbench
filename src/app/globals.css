@@ -5,11 +5,12 @@
 /*  Dark is the default; `html.light` swaps every semantic token.      */
 /* ------------------------------------------------------------------ */
 @theme inline {
-  --color-base: var(--bg-base);
+  --color-canvas: var(--bg-base);
   --color-fg-strong: var(--fg-strong);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
+  --color-fg-faint: var(--fg-faint);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -19,6 +20,8 @@
   --color-line-strong: var(--line-strong);
   --color-code: var(--code-bg);
   --color-overlay: var(--overlay);
+  --color-overlay-soft: var(--overlay-soft);
+  --color-header: var(--header-bg);
 }
 
 @layer base {
@@ -31,6 +34,10 @@
     --fg: rgba(255, 255, 255, 0.78);
     --fg-muted: rgba(255, 255, 255, 0.52);
     --fg-subtle: rgba(255, 255, 255, 0.34);
+    --fg-faint: rgba(255, 255, 255, 0.22);
+
+    --header-bg: rgba(3, 3, 5, 0.7);
+    --overlay-soft: rgba(0, 0, 0, 0.38);
 
     --surface-1: rgba(255, 255, 255, 0.028);
     --surface-2: rgba(255, 255, 255, 0.05);
@@ -100,6 +107,10 @@
     --fg: rgba(15, 18, 25, 0.76);
     --fg-muted: rgba(15, 18, 25, 0.55);
     --fg-subtle: rgba(15, 18, 25, 0.4);
+    --fg-faint: rgba(15, 18, 25, 0.32);
+
+    --header-bg: rgba(242, 243, 247, 0.75);
+    --overlay-soft: rgba(15, 18, 25, 0.045);
 
     --surface-1: rgba(15, 18, 25, 0.03);
     --surface-2: rgba(15, 18, 25, 0.055);
@@ -268,6 +279,11 @@
 }
 
 /* Text selection: keep contrast on both themes */
+::selection {
+  background: rgba(59, 130, 246, 0.35);
+  color: #ffffff;
+}
+
 :root.light ::selection {
   background: rgba(59, 130, 246, 0.22);
   color: #1e3a8a;
@@ -292,6 +308,12 @@
 :root.light .text-gray-300 { color: #374151; }
 :root.light .text-amber-500\/60 { color: rgba(180, 83, 9, 0.72); }
 :root.light .text-violet-400\/80 { color: rgba(109, 40, 217, 0.85); }
+:root.light .text-red-400\/80 { color: rgba(220, 38, 38, 0.88); }
+:root.light .text-emerald-400\/90 { color: rgba(5, 150, 105, 0.92); }
+:root.light .text-amber-300\/90 { color: rgba(146, 64, 14, 0.92); }
+:root.light .text-cyan-300\/90 { color: rgba(14, 116, 144, 0.92); }
+:root.light .text-amber-500 { color: #b45309; }
+:root.light .text-blue-200 { color: #1e40af; }
 
 /* Subtle ambient floating glow */
 @keyframes ambient-float {

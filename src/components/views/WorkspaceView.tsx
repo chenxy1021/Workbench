@@ -52,7 +52,7 @@ function ProjectGitRow({
   let body: React.ReactNode;
 
   if (!status) {
-    body = <span className="text-white/35">正在检测 Git 状态…</span>;
+    body = <span className="text-fg-subtle">正在检测 Git 状态…</span>;
   } else if (!status.isRepo) {
     const label =
       status.reason === "not-repo"
@@ -64,7 +64,7 @@ function ProjectGitRow({
             : status.reason === "timeout"
               ? "Git 状态读取超时"
               : status.error || "Git 状态不可用";
-    body = <span className="text-white/35">{label}</span>;
+    body = <span className="text-fg-subtle">{label}</span>;
   } else {
     const branchLabel = status.detached
       ? `分离 HEAD${status.head ? ` · ${status.head}` : ""}`
@@ -92,7 +92,7 @@ function ProjectGitRow({
           <span className="text-red-400/80">{status.error || "状态读取失败"}</span>
         )}
         {((status.ahead ?? 0) > 0 || (status.behind ?? 0) > 0) && (
-          <span className="font-mono text-white/40">
+          <span className="font-mono text-fg-subtle">
             {(status.ahead ?? 0) > 0 ? `↑${status.ahead}` : ""}
             {(status.behind ?? 0) > 0 ? ` ↓${status.behind}` : ""}
           </span>
@@ -107,7 +107,7 @@ function ProjectGitRow({
       <button
         onClick={onRefresh}
         title="刷新 Git 状态"
-        className="ml-auto p-1 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] active:scale-90 transition-all"
+        className="ml-auto p-1 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-2 active:scale-90 transition-all"
       >
         <RotateCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
       </button>
@@ -193,8 +193,8 @@ export function WorkspaceView({
             <FolderGit2 className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-white/95">项目与 AI 工作区</h2>
-            <p className="text-xs text-white/50">本地开发工作空间一键唤起与精选提示词库</p>
+            <h2 className="text-base font-semibold text-fg-strong">项目与 AI 工作区</h2>
+            <p className="text-xs text-fg-muted">本地开发工作空间一键唤起与精选提示词库</p>
           </div>
         </div>
 
@@ -225,8 +225,8 @@ export function WorkspaceView({
           onClick={() => setActiveSubTab("projects")}
           className={`px-4 py-2 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-2 ${
             activeSubTab === "projects"
-              ? "bg-white/[0.12] text-white border border-white/20 shadow-sm"
-              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+              ? "bg-surface-3 text-fg-strong border border-line-strong shadow-sm"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
           }`}
         >
           <FolderGit2 className="w-4 h-4 text-cyan-400" />
@@ -237,8 +237,8 @@ export function WorkspaceView({
           onClick={() => setActiveSubTab("prompts")}
           className={`px-4 py-2 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-2 ${
             activeSubTab === "prompts"
-              ? "bg-white/[0.12] text-white border border-white/20 shadow-sm"
-              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+              ? "bg-surface-3 text-fg-strong border border-line-strong shadow-sm"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
           }`}
         >
           <Sparkles className="w-4 h-4 text-amber-400" />
@@ -264,29 +264,29 @@ export function WorkspaceView({
                         proj.exists !== false ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" : "bg-red-400"
                       }`}
                     />
-                    <h3 className="text-sm font-semibold text-white/95">
+                    <h3 className="text-sm font-semibold text-fg-strong">
                       {proj.name}
                     </h3>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-2 text-fg-muted">
                       {proj.category || "通用"}
                     </span>
                   </div>
 
                   <button
                     onClick={() => onDeleteProject(proj.id)}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-white/30 hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-lg transition-all"
+                    className="opacity-0 group-hover:opacity-100 p-1 text-fg-subtle hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-lg transition-all"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 {proj.description && (
-                  <p className="text-xs text-white/50 mt-1.5 line-clamp-2">
+                  <p className="text-xs text-fg-muted mt-1.5 line-clamp-2">
                     {proj.description}
                   </p>
                 )}
 
-                <div className="p-2.5 rounded-xl bg-black/30 border border-white/[0.04] mt-3 font-mono text-[11px] text-white/60 truncate flex items-center justify-between">
+                <div className="p-2.5 rounded-xl bg-code border border-line-subtle mt-3 font-mono text-[11px] text-fg-muted truncate flex items-center justify-between">
                   <span className="truncate">{proj.path}</span>
                   {proj.exists === false && (
                     <span className="text-[10px] text-red-400 shrink-0 ml-2">路径未找到</span>
@@ -303,7 +303,7 @@ export function WorkspaceView({
               </div>
 
               {/* Action buttons */}
-              <div className="pt-3 border-t border-white/[0.04] flex flex-wrap items-center gap-2">
+              <div className="pt-3 border-t border-line-subtle flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => onOpenProject(proj, "Cursor")}
                   className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
@@ -314,7 +314,7 @@ export function WorkspaceView({
 
                 <button
                   onClick={() => onOpenProject(proj, "VSCode")}
-                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/70 border border-white/[0.08] text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg border border-line-subtle text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
                 >
                   <Code className="w-3 h-3" />
                   <span>VS Code 打开</span>
@@ -322,7 +322,7 @@ export function WorkspaceView({
 
                 <button
                   onClick={() => onOpenProject(proj, "Terminal")}
-                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/70 border border-white/[0.08] text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg border border-line-subtle text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
                 >
                   <Terminal className="w-3 h-3" />
                   <span>终端</span>
@@ -330,7 +330,7 @@ export function WorkspaceView({
 
                 <button
                   onClick={() => onOpenProject(proj, "Finder")}
-                  className="p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/50 hover:text-white active:scale-90 transition-all ml-auto"
+                  className="p-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-90 transition-all ml-auto"
                   title="在访达中显示"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
@@ -353,32 +353,32 @@ export function WorkspaceView({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                    <h3 className="text-xs font-semibold text-white/90 truncate">
+                    <h3 className="text-xs font-semibold text-fg-strong truncate">
                       {p.title}
                     </h3>
                   </div>
 
                   <button
                     onClick={() => onDeletePrompt(p.id)}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-white/30 hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-md transition-all"
+                    className="opacity-0 group-hover:opacity-100 p-1 text-fg-subtle hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-md transition-all"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
 
-                <div className="p-3 rounded-xl bg-black/40 border border-white/[0.05] mt-2.5 text-xs text-white/70 font-mono whitespace-pre-wrap max-h-36 overflow-y-auto leading-relaxed">
+                <div className="p-3 rounded-xl bg-code border border-line-subtle mt-2.5 text-xs text-fg font-mono whitespace-pre-wrap max-h-36 overflow-y-auto leading-relaxed">
                   {p.prompt}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/[0.04]">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">
+              <div className="flex items-center justify-between pt-2 border-t border-line-subtle">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-2 text-fg-muted">
                   {p.category || "开发"}
                 </span>
 
                 <button
                   onClick={() => handleCopyPrompt(p.id, p.prompt)}
-                  className="px-2.5 py-1 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 text-xs font-medium text-white/80 transition-all flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all flex items-center gap-1.5"
                 >
                   {copiedPromptId === p.id ? (
                     <>
@@ -403,21 +403,21 @@ export function WorkspaceView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setIsAddProjectOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-line shadow-2xl z-10"
           >
-            <h3 className="text-base font-semibold text-white/95 mb-4">
+            <h3 className="text-base font-semibold text-fg-strong mb-4">
               添加本地工程项目
             </h3>
 
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   项目名称
                 </label>
                 <input
@@ -426,12 +426,12 @@ export function WorkspaceView({
                   placeholder="例如：Workbench"
                   value={projName}
                   onChange={(e) => setProjName(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   本地绝对路径
                 </label>
                 <input
@@ -440,13 +440,13 @@ export function WorkspaceView({
                   placeholder="/Users/用户名/项目路径……"
                   value={projPath}
                   onChange={(e) => setProjPath(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong font-mono outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     技术类型 / 类别
                   </label>
                   <input
@@ -454,18 +454,18 @@ export function WorkspaceView({
                     placeholder="例如：Next.js、Python、Rust"
                     value={projCategory}
                     onChange={(e) => setProjCategory(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     首选 IDE
                   </label>
                   <select
                     value={projIde}
                     onChange={(e) => setProjIde(e.target.value)}
-                    className="w-full bg-[#121216] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-solid border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   >
                     <option value="Cursor">Cursor</option>
                     <option value="VSCode">VS Code</option>
@@ -475,7 +475,7 @@ export function WorkspaceView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   项目描述（可选）
                 </label>
                 <textarea
@@ -483,7 +483,7 @@ export function WorkspaceView({
                   placeholder="项目概要或核心用途……"
                   value={projDesc}
                   onChange={(e) => setProjDesc(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none resize-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none resize-none"
                 />
               </div>
 
@@ -491,7 +491,7 @@ export function WorkspaceView({
                 <button
                   type="button"
                   onClick={() => setIsAddProjectOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all"
                 >
                   取消
                 </button>
@@ -512,21 +512,21 @@ export function WorkspaceView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setIsAddPromptOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-line shadow-2xl z-10"
           >
-            <h3 className="text-base font-semibold text-white/95 mb-4">
+            <h3 className="text-base font-semibold text-fg-strong mb-4">
               新建 AI 提示词模板
             </h3>
 
             <form onSubmit={handleCreatePrompt} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   模板标题
                 </label>
                 <input
@@ -535,12 +535,12 @@ export function WorkspaceView({
                   placeholder="例如：架构设计方案评估"
                   value={promptTitle}
                   onChange={(e) => setPromptTitle(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   分类
                 </label>
                 <input
@@ -548,12 +548,12 @@ export function WorkspaceView({
                   placeholder="开发 / 架构 / 文案 / 翻译"
                   value={promptCategory}
                   onChange={(e) => setPromptCategory(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   提示词内容
                 </label>
                 <textarea
@@ -562,7 +562,7 @@ export function WorkspaceView({
                   placeholder="请输入详细的提示词内容……"
                   value={promptContent}
                   onChange={(e) => setPromptContent(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none resize-none font-mono"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none resize-none font-mono"
                 />
               </div>
 
@@ -570,7 +570,7 @@ export function WorkspaceView({
                 <button
                   type="button"
                   onClick={() => setIsAddPromptOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all"
                 >
                   取消
                 </button>

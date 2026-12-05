@@ -211,7 +211,7 @@ export function CommandPalette({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
@@ -219,11 +219,11 @@ export function CommandPalette({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -8 }}
             transition={{ type: "spring", stiffness: 450, damping: 32 }}
-            className="relative w-full max-w-xl glass-panel rounded-2xl overflow-hidden border border-white/15 shadow-[0_30px_70px_rgba(0,0,0,0.85)] flex flex-col max-h-[72vh] z-10"
+            className="relative w-full max-w-xl glass-panel rounded-2xl overflow-hidden border border-line shadow-[0_30px_70px_var(--shadow-stronger)] flex flex-col max-h-[72vh] z-10"
           >
             {/* Input Bar */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08] bg-white/[0.02]">
-              <Search className="w-4 h-4 text-white/40" />
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line-subtle bg-surface-1">
+              <Search className="w-4 h-4 text-fg-subtle" />
               <input
                 ref={inputRef}
                 type="text"
@@ -234,17 +234,17 @@ export function CommandPalette({
                 }}
                 onKeyDown={handleKeyNavigation}
                 placeholder="搜索应用、书签、速记或执行指令……"
-                className="w-full bg-transparent text-xs text-white placeholder-white/30 outline-none"
+                className="w-full bg-transparent text-xs text-fg-strong placeholder:text-fg-subtle outline-none"
               />
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/50 border border-white/10">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted border border-line">
                 ESC
               </span>
             </div>
 
             {/* Result list */}
-            <div className="overflow-y-auto p-2 divide-y divide-white/[0.03]">
+            <div className="overflow-y-auto p-2 divide-y divide-line-subtle">
               {searchResults.length === 0 ? (
-                <div className="py-12 text-center text-xs text-white/40">
+                <div className="py-12 text-center text-xs text-fg-subtle">
                   无相关搜索匹配
                 </div>
               ) : (
@@ -260,26 +260,26 @@ export function CommandPalette({
                       onMouseEnter={() => setSelectedIndex(index)}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all ${
                         isSelected
-                          ? "bg-white/[0.1] border border-white/15 text-white"
-                          : "text-white/70 hover:bg-white/[0.04] border border-transparent"
+                          ? "bg-surface-3 border border-line text-fg-strong"
+                          : "text-fg hover:bg-surface-1 border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="p-2 rounded-lg bg-white/[0.05] border border-white/[0.08]">
+                        <div className="p-2 rounded-lg bg-surface-2 border border-line-subtle">
                           {item.icon}
                         </div>
                         <div className="truncate">
-                          <div className="text-xs font-medium text-white/90 truncate">
+                          <div className="text-xs font-medium text-fg-strong truncate">
                             {item.title}
                           </div>
-                          <div className="text-[11px] text-white/40 truncate">
+                          <div className="text-[11px] text-fg-subtle truncate">
                             {item.subtitle}
                           </div>
                         </div>
                       </div>
 
                       {isSelected && (
-                        <div className="flex items-center gap-1 text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-white/60 shrink-0">
+                        <div className="flex items-center gap-1 text-[10px] bg-surface-3 px-1.5 py-0.5 rounded text-fg-muted shrink-0">
                           <span>回车执行</span>
                           <ArrowRight className="w-2.5 h-2.5" />
                         </div>
@@ -291,7 +291,7 @@ export function CommandPalette({
             </div>
 
             {/* Footer */}
-            <div className="px-4 py-2 border-t border-white/[0.06] bg-black/40 flex items-center justify-between text-[11px] text-white/40">
+            <div className="px-4 py-2 border-t border-line-subtle bg-overlay-soft flex items-center justify-between text-[11px] text-fg-subtle">
               <div className="flex items-center gap-3">
                 <span>↑↓ 切换</span>
                 <span>回车选择</span>

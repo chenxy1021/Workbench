@@ -1,11 +1,57 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "workbench-theme";
+
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  const query = window.matchMedia("(prefers-color-scheme: light)");
+  const handleMediaChange = () => {
+    // In "system" mode the stored value does not change, but the effective
+    // theme does — re-apply the DOM classes before notifying React.
+    applyTheme(readStoredTheme());
+    listener();
+  };
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== THEME_STORAGE_KEY) return;
+    applyTheme(readStoredTheme());
+    listener();
+  };
+
+  window.addEventListener("storage", handleStorage);
+  query.addEventListener("change", handleMediaChange);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", handleStorage);
+    query.removeEventListener("change", handleMediaChange);
+  };
+}
+
+function readStoredTheme(): Theme {
+  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return stored === "light" || stored === "dark" || stored === "system"
+    ? stored
+    : "system";
+}
+
+function getSnapshot(): Theme {
+  return readStoredTheme();
+}
+
+function getServerSnapshot(): Theme {
+  return "system";
+}
 
 function prefersLight(): boolean {
   return (
@@ -28,42 +74,21 @@ export function applyTheme(theme: Theme): ResolvedTheme {
   return resolved;
 }
 
-function readStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return stored === "light" || stored === "dark" || stored === "system"
-    ? stored
-    : "system";
-}
-
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+  // The theme lives in localStorage + the OS media query, so it is an
+  // external store: subscribing keeps the UI in sync without setState in an
+  // effect (which would cause a cascading render on mount).
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const resolvedTheme = resolveTheme(theme);
 
-  // Hydrate from storage on mount (the inline head script already applied it,
-  // this only syncs React state with what is on screen).
+  // Keep the DOM in sync with React state.
   useEffect(() => {
-    const stored = readStoredTheme();
-    setThemeState(stored);
-    setResolvedTheme(applyTheme(stored));
-  }, []);
-
-  // Follow the OS while in "system" mode.
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const handleChange = () => {
-      if (readStoredTheme() === "system") {
-        setResolvedTheme(applyTheme("system"));
-      }
-    };
-    mq.addEventListener("change", handleChange);
-    return () => mq.removeEventListener("change", handleChange);
-  }, []);
+    applyTheme(theme);
+  }, [theme]);
 
   const setTheme = useCallback((next: Theme) => {
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    setThemeState(next);
-    setResolvedTheme(applyTheme(next));
+    emit();
   }, []);
 
   const toggleTheme = useCallback(() => {

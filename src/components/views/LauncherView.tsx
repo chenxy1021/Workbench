@@ -72,20 +72,20 @@ export function LauncherView({
             <Compass className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-white/95">快捷启动台与导航</h2>
-            <p className="text-xs text-white/50">分类整理常用开发工具、社区与高频访问网站</p>
+            <h2 className="text-base font-semibold text-fg-strong">快捷启动台与导航</h2>
+            <p className="text-xs text-fg-muted">分类整理常用开发工具、社区与高频访问网站</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索书签或网址……"
-              className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/20 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-white/30 outline-none transition-all"
+              className="w-full bg-surface-1 border border-line-subtle focus:border-line-strong rounded-xl pl-9 pr-3 py-1.5 text-xs text-fg-strong placeholder:text-fg-subtle outline-none transition-all"
             />
           </div>
 
@@ -109,8 +109,8 @@ export function LauncherView({
               onClick={() => setSelectedCategory(cat)}
               className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all shrink-0 ${
                 isSelected
-                  ? "bg-white/[0.12] text-white border border-white/20 shadow-sm"
-                  : "bg-white/[0.03] text-white/50 hover:text-white/80 border border-white/[0.05]"
+                  ? "bg-surface-3 text-fg-strong border border-line-strong shadow-sm"
+                  : "bg-surface-1 text-fg-muted hover:text-fg border border-line-subtle"
               }`}
             >
               {cat}
@@ -131,14 +131,14 @@ export function LauncherView({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-white/[0.05] group-hover:bg-blue-500/20 text-white/80 group-hover:text-blue-300 flex items-center justify-center font-bold text-sm border border-white/10 shrink-0 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-surface-2 group-hover:bg-blue-500/20 text-fg group-hover:text-blue-300 flex items-center justify-center font-bold text-sm border border-line shrink-0 transition-colors">
                   {bm.title.slice(0, 1)}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-white/90 group-hover:text-white truncate">
+                  <h3 className="text-sm font-semibold text-fg-strong group-hover:text-fg-strong truncate">
                     {bm.title}
                   </h3>
-                  <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-white/[0.06] text-white/50 mt-1 truncate">
+                  <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-surface-2 text-fg-muted mt-1 truncate">
                     {bm.category || "常用"}
                   </span>
                 </div>
@@ -150,14 +150,14 @@ export function LauncherView({
                   onDeleteBookmark(bm.id);
                 }}
                 title="删除书签"
-                className="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-red-500/20 text-white/30 hover:text-red-400 active:scale-90 transition-all"
+                className="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-red-500/20 text-fg-subtle hover:text-red-400 active:scale-90 transition-all"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/[0.04]">
-              <span className="num-tabular text-[10px] text-white/30 font-mono flex items-center gap-1">
+            <div className="flex items-center justify-between pt-2 border-t border-line-subtle">
+              <span className="num-tabular text-[10px] text-fg-subtle font-mono flex items-center gap-1">
                 <Flame className="w-3 h-3 text-amber-500/60" />
                 {bm.clicks || 0} 次使用
               </span>
@@ -179,21 +179,21 @@ export function LauncherView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setIsAddModalOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-line shadow-2xl z-10"
           >
-            <h3 className="text-base font-semibold text-white/95 mb-4">
+            <h3 className="text-base font-semibold text-fg-strong mb-4">
               添加快捷导航书签
             </h3>
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   书签名称
                 </label>
                 <input
@@ -202,12 +202,12 @@ export function LauncherView({
                   placeholder="例如：Linear / Raycast"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   网址 (URL)
                 </label>
                 <input
@@ -216,12 +216,12 @@ export function LauncherView({
                   placeholder="https://……"
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   分类标签
                 </label>
                 <input
@@ -229,7 +229,7 @@ export function LauncherView({
                   placeholder="例如：开发 / 社区 / AI / 部署"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
@@ -237,7 +237,7 @@ export function LauncherView({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all"
                 >
                   取消
                 </button>

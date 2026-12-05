@@ -57,7 +57,7 @@ export default function Home() {
   };
 
   return (
-    <div className="relative min-h-screen selection:bg-blue-500/30 selection:text-blue-200">
+    <div className="relative min-h-screen">
       <AmbientBackground />
       <ToastContainer toasts={toasts} />
 

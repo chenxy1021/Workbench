@@ -57,7 +57,7 @@ export function NavigationDock({
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
-      <nav className="glass-panel px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.7)] border border-white/10">
+      <nav className="glass-panel px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-[0_20px_50px_var(--shadow-strong)] border border-line">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -66,14 +66,14 @@ export function NavigationDock({
               onClick={() => onChangeTab(tab.id)}
               className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors ${
                 isActive
-                  ? "text-white"
-                  : "text-white/50 hover:text-white/80 hover:bg-white/[0.04]"
+                  ? "text-fg-strong"
+                  : "text-fg-muted hover:text-fg hover:bg-surface-1"
               }`}
             >
               {isActive && (
                 <motion.div
                   layoutId="activeDockIndicator"
-                  className="absolute inset-0 bg-white/[0.12] rounded-xl border border-white/20 shadow-sm"
+                  className="absolute inset-0 bg-surface-3 rounded-xl border border-line-strong shadow-sm"
                   transition={{ type: "spring", stiffness: 450, damping: 32 }}
                 />
               )}
@@ -88,7 +88,7 @@ export function NavigationDock({
                   className={`relative z-10 text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
                     isActive
                       ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                      : "bg-white/10 text-white/60"
+                      : "bg-surface-3 text-fg-muted"
                   }`}
                 >
                   {tab.badge}

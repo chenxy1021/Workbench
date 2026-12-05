@@ -98,10 +98,10 @@ export function DashboardView({
               <span>苹果风格极客空间</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white/95">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-fg-strong">
               {greeting}
             </h1>
-            <p className="text-xs sm:text-sm text-white/50 max-w-md leading-relaxed">
+            <p className="text-xs sm:text-sm text-fg-muted max-w-md leading-relaxed">
               {subGreeting} 当前核心架构及 SQLite 数据中枢处于就绪状态。
             </p>
           </div>
@@ -116,13 +116,13 @@ export function DashboardView({
             </button>
             <button
               onClick={() => onNavigateTab("notes")}
-              className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/80 text-xs font-medium transition-all"
+              className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
             >
               灵感速记
             </button>
             <button
               onClick={() => onNavigateTab("workspace")}
-              className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/80 text-xs font-medium transition-all"
+              className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
             >
               本地工程
             </button>
@@ -136,12 +136,12 @@ export function DashboardView({
           transition={{ delay: 0.05 }}
           className="md:col-span-5 glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between pb-4 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between pb-4 border-b border-line-subtle">
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
                 <Cpu className="w-4 h-4" />
               </div>
-              <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-fg uppercase tracking-wider">
                 系统状态
               </span>
             </div>
@@ -153,47 +153,47 @@ export function DashboardView({
 
           <div className="grid grid-cols-2 gap-4 my-4">
             {/* CPU Metric */}
-            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-white/50 mb-2">
+            <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
                 <span>处理器负载</span>
                 <Cpu className="w-3.5 h-3.5 text-blue-400" />
               </div>
-              <div className="num-tabular text-2xl font-bold font-mono text-white/95">
+              <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">
                 {cpuPercent}%
               </div>
-              <div className="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden mt-2">
+              <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
                 <div
                   className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(cpuPercent, 100)}%` }}
                 />
               </div>
-              <span className="text-[10px] text-white/40 mt-1 truncate">
+              <span className="text-[10px] text-fg-subtle mt-1 truncate">
                 {systemStats?.cpu?.cores ?? 8} 核心
               </span>
             </div>
 
             {/* RAM Metric */}
-            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-white/50 mb-2">
+            <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
                 <span>内存占用</span>
                 <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
               </div>
-              <div className="num-tabular text-2xl font-bold font-mono text-white/95">
+              <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">
                 {memPercent}%
               </div>
-              <div className="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden mt-2">
+              <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
                 <div
                   className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(memPercent, 100)}%` }}
                 />
               </div>
-              <span className="num-tabular text-[10px] text-white/40 mt-1 truncate">
+              <span className="num-tabular text-[10px] text-fg-subtle mt-1 truncate">
                 {systemStats?.memory?.usedGb ?? "0"} / {systemStats?.memory?.totalGb ?? "0"} GB
               </span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-white/40 font-mono">
+          <div className="pt-3 border-t border-line-subtle flex items-center justify-between text-[11px] text-fg-subtle font-mono">
             <span>主机: {systemStats?.system?.hostname || "chenxyMac"}</span>
             <span className="num-tabular">运行:             {systemStats?.system?.uptimeHours || "0"} 小时</span>
           </div>
@@ -209,11 +209,11 @@ export function DashboardView({
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Flame className="w-4 h-4 text-amber-400" />
-              <h2 className="text-sm font-semibold text-white/90">高频启动台</h2>
+              <h2 className="text-sm font-semibold text-fg-strong">高频启动台</h2>
             </div>
             <button
               onClick={() => onNavigateTab("launcher")}
-              className="text-xs text-white/40 hover:text-white transition-colors flex items-center gap-1"
+              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
             >
               全部书签 ({bookmarks.length})
               <ArrowUpRight className="w-3 h-3" />
@@ -225,20 +225,20 @@ export function DashboardView({
               <button
                 key={bm.id}
                 onClick={() => onOpenBookmark(bm)}
-                className="group p-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.055] border border-white/[0.06] hover:border-white/20 active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
+                className="group p-3 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line-strong active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
               >
                 <div className="flex items-start justify-between">
-                  <span className="w-8 h-8 rounded-xl bg-white/[0.05] group-hover:bg-blue-500/20 text-white/70 group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-white/10">
+                  <span className="w-8 h-8 rounded-xl bg-surface-2 group-hover:bg-blue-500/20 text-fg group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-line">
                     {bm.title.slice(0, 1)}
                   </span>
-                  <ExternalLink className="w-3.5 h-3.5 text-white/20 group-hover:text-white/60 transition-colors" />
+                  <ExternalLink className="w-3.5 h-3.5 text-fg-faint group-hover:text-fg-muted transition-colors" />
                 </div>
 
                 <div>
-                  <div className="text-xs font-medium text-white/90 group-hover:text-white truncate">
+                  <div className="text-xs font-medium text-fg-strong group-hover:text-fg-strong truncate">
                     {bm.title}
                   </div>
-                  <div className="text-[10px] text-white/40 group-hover:text-white/60 truncate">
+                  <div className="text-[10px] text-fg-subtle group-hover:text-fg-muted truncate">
                     {bm.category || "常用"}
                   </div>
                 </div>
@@ -257,11 +257,11 @@ export function DashboardView({
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-sm font-semibold text-white/90">待办精选</h2>
+              <h2 className="text-sm font-semibold text-fg-strong">待办精选</h2>
             </div>
             <button
               onClick={() => onNavigateTab("kanban")}
-              className="text-xs text-white/40 hover:text-white transition-colors flex items-center gap-1"
+              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
             >
               看板视图
               <ArrowUpRight className="w-3 h-3" />
@@ -270,23 +270,23 @@ export function DashboardView({
 
           <div className="space-y-2.5 my-2">
             {pendingTasks.length === 0 ? (
-              <div className="py-8 text-center text-xs text-white/35">
+              <div className="py-8 text-center text-xs text-fg-subtle">
                 暂无待办事项，尽享轻松时刻 ✨
               </div>
             ) : (
               pendingTasks.map((task) => (
                 <div
                   key={task.id}
-                  className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] hover:border-white/10 transition-colors"
+                  className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-1 border border-line-subtle hover:border-line transition-colors"
                 >
                   <button
                     onClick={() => onToggleTask(task)}
-                    className="mt-0.5 text-white/40 hover:text-emerald-400 active:scale-90 transition-all"
+                    className="mt-0.5 text-fg-subtle hover:text-emerald-400 active:scale-90 transition-all"
                   >
                     <Circle className="w-3.5 h-3.5" />
                   </button>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs text-white/80 font-medium truncate">
+                    <div className="text-xs text-fg font-medium truncate">
                       {task.title}
                     </div>
                     {task.priority && (
@@ -309,7 +309,7 @@ export function DashboardView({
           </div>
 
           <div className="pt-2 text-right">
-            <span className="num-tabular text-[11px] text-white/40">
+            <span className="num-tabular text-[11px] text-fg-subtle">
               剩余 {tasks.filter((t) => t.status !== "done").length} 项待处理
             </span>
           </div>
@@ -328,13 +328,13 @@ export function DashboardView({
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-violet-500/20 text-violet-300 border border-violet-500/30">
                   {pinnedNote.is_snippet === 1 ? "常用代码片段" : "置顶速记"}
                 </span>
-                <h3 className="text-sm font-semibold text-white/90 truncate">
+                <h3 className="text-sm font-semibold text-fg-strong truncate">
                   {pinnedNote.title}
                 </h3>
               </div>
               <button
                 onClick={() => handleCopy(pinnedNote.id, pinnedNote.content)}
-                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/60 hover:text-white transition-all text-xs flex items-center gap-1"
+                className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg-muted hover:text-fg-strong transition-all text-xs flex items-center gap-1"
               >
                 {copiedNoteId === pinnedNote.id ? (
                   <>
@@ -350,14 +350,14 @@ export function DashboardView({
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.06] font-mono text-xs text-white/70 overflow-x-auto whitespace-pre-wrap max-h-36">
+            <div className="p-3.5 rounded-xl bg-code border border-line-subtle font-mono text-xs text-fg overflow-x-auto whitespace-pre-wrap max-h-36">
               {pinnedNote.content}
             </div>
 
             <div className="pt-3 text-right">
               <button
                 onClick={() => onNavigateTab("notes")}
-                className="text-xs text-white/40 hover:text-white transition-colors"
+                className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
               >
                 查看全部笔记 →
               </button>
@@ -375,11 +375,11 @@ export function DashboardView({
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <FolderGit2 className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-semibold text-white/90">本地开发工作区</h3>
+              <h3 className="text-sm font-semibold text-fg-strong">本地开发工作区</h3>
             </div>
             <button
               onClick={() => onNavigateTab("workspace")}
-              className="text-xs text-white/40 hover:text-white transition-colors"
+              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
             >
               管理项目 ({projects.length}) →
             </button>
@@ -389,19 +389,19 @@ export function DashboardView({
             {projects.slice(0, 2).map((proj) => (
               <div
                 key={proj.id}
-                className="p-3 rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:border-white/15 flex items-center justify-between transition-colors"
+                className="p-3 rounded-2xl bg-surface-1 border border-line-subtle hover:border-line flex items-center justify-between transition-colors"
               >
                 <div className="min-w-0 pr-3">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-                    <span className="text-xs font-semibold text-white/90 truncate">
+                    <span className="text-xs font-semibold text-fg-strong truncate">
                       {proj.name}
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/50">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted">
                       {proj.category || "开发"}
                     </span>
                   </div>
-                  <div className="text-[11px] text-white/40 font-mono truncate mt-0.5">
+                  <div className="text-[11px] text-fg-subtle font-mono truncate mt-0.5">
                     {proj.path}
                   </div>
                 </div>
@@ -418,7 +418,7 @@ export function DashboardView({
           </div>
 
           <div className="pt-2 text-right">
-            <span className="text-[11px] text-white/40 font-mono">
+            <span className="text-[11px] text-fg-subtle font-mono">
               支持用 Cursor / VS Code 打开
             </span>
           </div>

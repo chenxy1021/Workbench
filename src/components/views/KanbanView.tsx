@@ -108,8 +108,8 @@ export function KanbanView({
             <CheckSquare className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-white/95">任务待办与看板</h2>
-            <p className="text-xs text-white/50">清晰掌控日常开发与重要计划进展</p>
+            <h2 className="text-base font-semibold text-fg-strong">任务待办与看板</h2>
+            <p className="text-xs text-fg-muted">清晰掌控日常开发与重要计划进展</p>
           </div>
         </div>
 
@@ -129,21 +129,21 @@ export function KanbanView({
             key={col.id}
             className="glass-card rounded-3xl p-4 flex flex-col min-h-[500px]"
           >
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/[0.06]">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-line-subtle">
               <div className="flex items-center gap-2">
                 <span className={`w-2.5 h-2.5 rounded-full ${col.accent}`} />
-                <h3 className="text-xs font-semibold text-white/90">
+                <h3 className="text-xs font-semibold text-fg-strong">
                   {col.label}
                 </h3>
               </div>
-              <span className="num-tabular text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60">
+              <span className="num-tabular text-[11px] font-mono px-2 py-0.5 rounded-full bg-surface-2 text-fg-muted">
                 {col.tasks.length}
               </span>
             </div>
 
             <div className="space-y-3 flex-1 overflow-y-auto">
               {col.tasks.length === 0 ? (
-                <div className="h-40 flex items-center justify-center text-xs text-white/30 border border-dashed border-white/[0.05] rounded-2xl">
+                <div className="h-40 flex items-center justify-center text-xs text-fg-subtle border border-dashed border-line-subtle rounded-2xl">
                   暂无任务
                 </div>
               ) : (
@@ -153,22 +153,22 @@ export function KanbanView({
                     layout
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="p-4 rounded-2xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/15 transition-all space-y-2.5 group shadow-sm"
+                    className="p-4 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line transition-all space-y-2.5 group shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-xs font-semibold text-white/90 group-hover:text-white leading-relaxed">
+                      <h4 className="text-xs font-semibold text-fg-strong group-hover:text-fg-strong leading-relaxed">
                         {task.title}
                       </h4>
                       <button
                         onClick={() => onDeleteTask(task.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-white/30 hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-md transition-all shrink-0"
+                        className="opacity-0 group-hover:opacity-100 p-1 text-fg-subtle hover:text-red-400 hover:bg-red-500/20 active:scale-90 rounded-md transition-all shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     {task.description && (
-                      <p className="text-[11px] text-white/50 leading-normal line-clamp-3">
+                      <p className="text-[11px] text-fg-muted leading-normal line-clamp-3">
                         {task.description}
                       </p>
                     )}
@@ -179,14 +179,14 @@ export function KanbanView({
                         task.tags.split(",").map((t: string) => (
                           <span
                             key={t}
-                            className="text-[10px] px-1.5 py-0.2 rounded bg-white/[0.05] text-white/40 border border-white/[0.05]"
+                            className="text-[10px] px-1.5 py-0.2 rounded bg-surface-2 text-fg-subtle border border-line-subtle"
                           >
                             #{t.trim()}
                           </span>
                         ))}
                     </div>
 
-                    <div className="pt-2 border-t border-white/[0.04] flex items-center justify-between">
+                    <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
                       {col.id === "todo" && (
                         <button
                           onClick={() => onUpdateTask({ id: task.id, status: "in_progress" })}
@@ -201,7 +201,7 @@ export function KanbanView({
                         <div className="w-full flex items-center gap-2">
                           <button
                             onClick={() => onUpdateTask({ id: task.id, status: "todo" })}
-                            className="flex-1 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 text-white/60 text-[11px] transition-all flex items-center justify-center gap-1"
+                            className="flex-1 py-1 rounded-lg bg-surface-1 hover:bg-surface-3 active:scale-95 text-fg-muted text-[11px] transition-all flex items-center justify-center gap-1"
                           >
                             <ArrowLeft className="w-3 h-3" />
                             <span>回退</span>
@@ -219,7 +219,7 @@ export function KanbanView({
                       {col.id === "done" && (
                         <button
                           onClick={() => onUpdateTask({ id: task.id, status: "in_progress" })}
-                          className="w-full py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 text-white/50 hover:text-white/80 text-[11px] transition-all flex items-center justify-center gap-1"
+                          className="w-full py-1 rounded-lg bg-surface-1 hover:bg-surface-3 active:scale-95 text-fg-muted hover:text-fg text-[11px] transition-all flex items-center justify-center gap-1"
                         >
                           <span>重新开启</span>
                         </button>
@@ -238,21 +238,21 @@ export function KanbanView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setIsAddModalOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+            className="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-line shadow-2xl z-10"
           >
-            <h3 className="text-base font-semibold text-white/95 mb-4">
+            <h3 className="text-base font-semibold text-fg-strong mb-4">
               新建任务
             </h3>
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   任务标题
                 </label>
                 <input
@@ -261,12 +261,12 @@ export function KanbanView({
                   placeholder="例如：优化深色模式对比度"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   详细描述（可选）
                 </label>
                 <textarea
@@ -274,19 +274,19 @@ export function KanbanView({
                   placeholder="补充背景或具体步骤……"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none resize-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none resize-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     优先级
                   </label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                    className="w-full bg-[#121216] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-solid border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   >
                     <option value="low">低</option>
                     <option value="medium">普通</option>
@@ -296,7 +296,7 @@ export function KanbanView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     标签（逗号分隔）
                   </label>
                   <input
@@ -304,7 +304,7 @@ export function KanbanView({
                     placeholder="开发, 缺陷, 界面"
                     value={tags}
                     onChange={(e) => setTags(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   />
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function KanbanView({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all"
                 >
                   取消
                 </button>

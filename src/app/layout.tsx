@@ -29,7 +29,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} min-h-full bg-base text-fg-strong antialiased`}>
+      <body className="min-h-full bg-canvas text-fg-strong antialiased">
         {children}
       </body>
     </html>

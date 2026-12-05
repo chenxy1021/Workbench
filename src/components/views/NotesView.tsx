@@ -93,20 +93,20 @@ export function NotesView({
             <FileCode2 className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-white/95">速记与代码片段</h2>
-            <p className="text-xs text-white/50">沉淀技术灵感、Mac 命令与高频代码备忘</p>
+            <h2 className="text-base font-semibold text-fg-strong">速记与代码片段</h2>
+            <p className="text-xs text-fg-muted">沉淀技术灵感、Mac 命令与高频代码备忘</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索笔记或代码……"
-              className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/20 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-white/30 outline-none transition-all"
+              className="w-full bg-surface-1 border border-line-subtle focus:border-line-strong rounded-xl pl-9 pr-3 py-1.5 text-xs text-fg-strong placeholder:text-fg-subtle outline-none transition-all"
             />
           </div>
 
@@ -126,8 +126,8 @@ export function NotesView({
           onClick={() => setFilterType("all")}
           className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all ${
             filterType === "all"
-              ? "bg-white/[0.12] text-white border border-white/20"
-              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+              ? "bg-surface-3 text-fg-strong border border-line-strong"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
           }`}
         >
           全部 ({notes.length})
@@ -136,8 +136,8 @@ export function NotesView({
           onClick={() => setFilterType("snippets")}
           className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 ${
             filterType === "snippets"
-              ? "bg-white/[0.12] text-white border border-white/20"
-              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+              ? "bg-surface-3 text-fg-strong border border-line-strong"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
@@ -147,8 +147,8 @@ export function NotesView({
           onClick={() => setFilterType("pinned")}
           className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 ${
             filterType === "pinned"
-              ? "bg-white/[0.12] text-white border border-white/20"
-              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+              ? "bg-surface-3 text-fg-strong border border-line-strong"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
           }`}
         >
           <Pin className="w-3.5 h-3.5" />
@@ -161,7 +161,7 @@ export function NotesView({
         {/* Left Column (List) */}
         <div className="lg:col-span-5 glass-card rounded-3xl p-3 space-y-2 overflow-y-auto max-h-[600px]">
           {filteredNotes.length === 0 ? (
-            <div className="py-16 text-center text-xs text-white/30">
+            <div className="py-16 text-center text-xs text-fg-subtle">
               没有找到相关笔记
             </div>
           ) : (
@@ -173,8 +173,8 @@ export function NotesView({
                   onClick={() => setSelectedNoteId(note.id)}
                   className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${
                     isSelected
-                      ? "bg-white/[0.1] border-white/20 shadow-md"
-                      : "bg-white/[0.02] border-white/[0.05] hover:bg-white/[0.05] hover:border-white/10"
+                      ? "bg-surface-3 border-line-strong shadow-md"
+                      : "bg-surface-1 border-line-subtle hover:bg-surface-2 hover:border-line"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -184,7 +184,7 @@ export function NotesView({
                       ) : (
                         <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                       )}
-                      <h4 className="text-xs font-semibold text-white/90 truncate">
+                      <h4 className="text-xs font-semibold text-fg-strong truncate">
                         {note.title}
                       </h4>
                     </div>
@@ -194,11 +194,11 @@ export function NotesView({
                     )}
                   </div>
 
-                  <p className="text-[11px] text-white/40 line-clamp-2 mt-1.5 font-mono">
+                  <p className="text-[11px] text-fg-subtle line-clamp-2 mt-1.5 font-mono">
                     {note.content}
                   </p>
 
-                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/[0.04] text-[10px] text-white/40">
+                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-line-subtle text-[10px] text-fg-subtle">
                     <span>{note.category}</span>
                     {note.language && (
                       <span className="font-mono text-violet-400/80">
@@ -216,10 +216,10 @@ export function NotesView({
         <div className="lg:col-span-7 glass-card rounded-3xl p-6 flex flex-col justify-between">
           {selectedNote ? (
             <div className="space-y-4 flex-1 flex flex-col">
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.06]">
+              <div className="flex items-start justify-between gap-4 pb-4 border-b border-line-subtle">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-white/60">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-3 text-fg-muted">
                       {selectedNote.category}
                     </span>
                     {selectedNote.is_snippet === 1 && (
@@ -228,7 +228,7 @@ export function NotesView({
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg font-bold text-white/95 mt-1.5">
+                  <h3 className="text-lg font-bold text-fg-strong mt-1.5">
                     {selectedNote.title}
                   </h3>
                 </div>
@@ -242,7 +242,7 @@ export function NotesView({
                       })
                     }
                     title={selectedNote.is_pinned === 1 ? "取消置顶" : "置顶笔记"}
-                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/60 hover:text-amber-400 active:scale-95 transition-all"
+                    className="p-2 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-amber-400 active:scale-95 transition-all"
                   >
                     {selectedNote.is_pinned === 1 ? (
                       <Pin className="w-4 h-4 fill-amber-400 text-amber-400" />
@@ -253,7 +253,7 @@ export function NotesView({
 
                   <button
                     onClick={() => handleCopy(selectedNote.content)}
-                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/60 hover:text-white active:scale-95 transition-all flex items-center gap-1.5 text-xs"
+                    className="p-2 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-95 transition-all flex items-center gap-1.5 text-xs"
                   >
                     {copied ? (
                       <>
@@ -271,21 +271,21 @@ export function NotesView({
                   <button
                     onClick={() => onDeleteNote(selectedNote.id)}
                     title="删除笔记"
-                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-red-500/20 text-white/40 hover:text-red-400 active:scale-95 transition-all"
+                    className="p-2 rounded-xl bg-surface-1 hover:bg-red-500/20 text-fg-subtle hover:text-red-400 active:scale-95 transition-all"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex-1 p-4 rounded-2xl bg-black/40 border border-white/[0.06] overflow-y-auto max-h-[420px]">
-                <pre className="font-mono text-xs text-white/80 whitespace-pre-wrap leading-relaxed select-text">
+              <div className="flex-1 p-4 rounded-2xl bg-code border border-line-subtle overflow-y-auto max-h-[420px]">
+                <pre className="font-mono text-xs text-fg whitespace-pre-wrap leading-relaxed select-text">
                   {selectedNote.content}
                 </pre>
               </div>
             </div>
           ) : (
-            <div className="h-full flex items-center justify-center text-xs text-white/30">
+            <div className="h-full flex items-center justify-center text-xs text-fg-subtle">
               选择左侧笔记以查看内容
             </div>
           )}
@@ -297,21 +297,21 @@ export function NotesView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setIsAddModalOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            className="fixed inset-0 bg-overlay backdrop-blur-md"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+            className="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-line shadow-2xl z-10"
           >
-            <h3 className="text-base font-semibold text-white/95 mb-4">
+            <h3 className="text-base font-semibold text-fg-strong mb-4">
               新建速记与代码片段
             </h3>
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   标题
                 </label>
                 <input
@@ -320,13 +320,13 @@ export function NotesView({
                   placeholder="例如：Git 清理本地已删除分支命令"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     分类
                   </label>
                   <input
@@ -334,12 +334,12 @@ export function NotesView({
                     placeholder="速记 / 终端 / 架构 / 提示词"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     类型
                   </label>
                   <div className="flex items-center gap-2 pt-1">
@@ -348,8 +348,8 @@ export function NotesView({
                       onClick={() => setIsSnippet(false)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
                         !isSnippet
-                          ? "bg-white/[0.15] text-white border border-white/20"
-                          : "bg-white/[0.04] text-white/40"
+                          ? "bg-surface-3 text-fg-strong border border-line-strong"
+                          : "bg-surface-1 text-fg-subtle"
                       }`}
                     >
                       普通速记
@@ -360,7 +360,7 @@ export function NotesView({
                       className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
                         isSnippet
                           ? "bg-violet-500/20 text-violet-300 border border-violet-500/30"
-                          : "bg-white/[0.04] text-white/40"
+                          : "bg-surface-1 text-fg-subtle"
                       }`}
                     >
                       代码片段
@@ -371,13 +371,13 @@ export function NotesView({
 
               {isSnippet && (
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  <label className="block text-xs font-medium text-fg-muted mb-1.5">
                     编程语言语法
                   </label>
                   <select
                     value={newLanguage}
                     onChange={(e) => setNewLanguage(e.target.value)}
-                    className="w-full bg-[#121216] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-surface-solid border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
                   >
                     <option value="bash">Bash / Shell 脚本</option>
                     <option value="typescript">TypeScript</option>
@@ -391,7 +391,7 @@ export function NotesView({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">
                   内容（支持 Markdown / 代码）
                 </label>
                 <textarea
@@ -400,7 +400,7 @@ export function NotesView({
                   placeholder="在此输入内容或粘贴代码片段……"
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
-                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none resize-none"
+                  className="w-full bg-surface-1 border border-line focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-fg-strong font-mono outline-none resize-none"
                 />
               </div>
 
@@ -408,7 +408,7 @@ export function NotesView({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 active:scale-95 text-xs font-medium text-fg transition-all"
                 >
                   取消
                 </button>

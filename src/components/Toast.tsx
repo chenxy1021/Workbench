@@ -25,7 +25,7 @@ export function ToastContainer({ toasts }: ToastProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 450, damping: 30 }}
-            className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-2xl border border-white/15 pointer-events-auto min-w-[240px]"
+            className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-2xl border border-line pointer-events-auto min-w-[240px]"
           >
             {toast.type === "error" ? (
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
@@ -34,7 +34,7 @@ export function ToastContainer({ toasts }: ToastProps) {
             ) : (
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
-            <span className="text-xs font-medium text-white/90">{toast.text}</span>
+            <span className="text-xs font-medium text-fg-strong">{toast.text}</span>
           </motion.div>
         ))}
       </AnimatePresence>
