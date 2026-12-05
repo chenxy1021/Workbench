@@ -1,45 +1,5 @@
 import { dbService, getDb } from "./db";
-import { ExportData, TaskPriority, TaskStatus } from "@/types/workbench";
-
-export interface ImportPayload {
-  bookmarks?: Array<{
-    title: string;
-    url: string;
-    icon?: string;
-    category?: string;
-    sort_order?: number;
-    clicks?: number;
-  }>;
-  tasks?: Array<{
-    title: string;
-    description?: string;
-    status?: TaskStatus;
-    priority?: TaskPriority;
-    tags?: string;
-    due_date?: string | null;
-  }>;
-  notes?: Array<{
-    title: string;
-    content?: string;
-    category?: string;
-    is_snippet?: number;
-    language?: string;
-    is_pinned?: number;
-  }>;
-  projects?: Array<{
-    name: string;
-    path: string;
-    description?: string;
-    category?: string;
-    ide?: string;
-  }>;
-  prompts?: Array<{
-    title: string;
-    prompt: string;
-    category?: string;
-    tags?: string;
-  }>;
-}
+import { ExportData, ImportPayload, ImportResult } from "@/types/workbench";
 
 export function collectExportData(): ExportData {
   return {
@@ -49,14 +9,6 @@ export function collectExportData(): ExportData {
     projects: dbService.projects.getAll(),
     prompts: dbService.prompts.getAll(),
   };
-}
-
-export interface ImportResult {
-  bookmarks: number;
-  tasks: number;
-  notes: number;
-  projects: number;
-  prompts: number;
 }
 
 /** 导入数据：merge 追加，replace 先清空再写入；整个过程在一个事务里 */

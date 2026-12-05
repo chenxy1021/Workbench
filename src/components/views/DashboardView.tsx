@@ -40,6 +40,7 @@ import {
   Task,
 } from "@/types/workbench";
 import { useSystemStats } from "@/lib/hooks/useSystemStats";
+import { getDataAdapter } from "@/lib/data-adapter";
 
 interface DashboardViewProps {
   bookmarks: Bookmark[];
@@ -162,11 +163,11 @@ export function DashboardView({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/settings")
-      .then((res) => res.json())
-      .then((json) => {
-        if (cancelled || !json.success) return;
-        const raw = json.data?.["dashboard-layout"];
+    getDataAdapter()
+      .settings.getAll()
+      .then((settings) => {
+        if (cancelled) return;
+        const raw = settings["dashboard-layout"];
         if (typeof raw !== "string") return;
         try {
           setLayout(normalizeLayout(JSON.parse(raw) as Partial<DashboardLayout>));
@@ -182,11 +183,9 @@ export function DashboardView({
 
   const persist = useCallback((next: DashboardLayout) => {
     setLayout(next);
-    void fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: "dashboard-layout", value: JSON.stringify(next) }),
-    }).catch(() => {});
+    void getDataAdapter()
+      .settings.set("dashboard-layout", JSON.stringify(next))
+      .catch(() => {});
   }, []);
 
   const toggleWidget = (id: DashboardWidgetId) => {

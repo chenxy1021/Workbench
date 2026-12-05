@@ -1,12 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import {
-  ApiResponse,
-  Project,
-  ProjectContextPayload,
-  WorkbenchInitialData,
-} from "@/types/workbench";
+import { Project, WorkbenchInitialData } from "@/types/workbench";
+import { getDataAdapter } from "./data-adapter";
 import { errorMessage } from "./hooks/types";
 import { useToast } from "./hooks/useToast";
 import { useBookmarks } from "./hooks/useBookmarks";
@@ -54,16 +50,11 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
   const packProjectContext = useCallback(
     async (project: Project) => {
       try {
-        const res = await fetch(`/api/projects/context?id=${project.id}`);
-        const json: ApiResponse<ProjectContextPayload> = await res.json();
-        if (!json.success || !json.data) {
-          showToast(json.error || "打包工程上下文失败", "error");
-          return;
-        }
+        const context = await getDataAdapter().projects.context(project.id);
         const template = prompts.find((prompt) => prompt.prompt.includes("{{context}}"));
         const text = template
-          ? template.prompt.replaceAll("{{context}}", json.data.text)
-          : json.data.text;
+          ? template.prompt.replaceAll("{{context}}", context.text)
+          : context.text;
         await copyText(text);
         showToast(
           template ? `已套用「${template.title}」并复制工程上下文` : "工程上下文已复制"

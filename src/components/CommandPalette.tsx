@@ -16,7 +16,6 @@ import {
   CornerDownLeft,
 } from "lucide-react";
 import {
-  ApiResponse,
   Bookmark,
   DetailItem,
   NavTab,
@@ -28,6 +27,7 @@ import {
   Task,
   TaskPriority,
 } from "@/types/workbench";
+import { getDataAdapter } from "@/lib/data-adapter";
 
 const statusLabels: Record<string, string> = {
   todo: "待办",
@@ -151,12 +151,10 @@ export function CommandPalette({
     if (trimmed.length < 2 || /^[tn](\s|$)/.test(trimmed)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((res) => res.json())
-        .then((json: ApiResponse<SearchResult>) => {
-          if (json.success && json.data) {
-            setRemote({ q: trimmed, ...json.data });
-          }
+      getDataAdapter()
+        .search(trimmed, controller.signal)
+        .then((result) => {
+          setRemote({ q: trimmed, ...result });
         })
         .catch(() => {
           // 全文检索失败时回落到本地过滤

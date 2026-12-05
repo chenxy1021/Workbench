@@ -1,12 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  ApiResponse,
-  NewProjectInput,
-  Project,
-  ProjectGitStatus,
-} from "@/types/workbench";
+import { NewProjectInput, Project, ProjectGitStatus } from "@/types/workbench";
+import { getDataAdapter } from "@/lib/data-adapter";
 import { errorMessage, ShowToast } from "./types";
 
 export function useProjects(initial: Project[], showToast: ShowToast) {
@@ -29,14 +25,8 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
 
   const loadProjectGit = useCallback(async () => {
     try {
-      const res = await fetch("/api/projects/git");
-      if (!res.ok) throw new Error(`Git 状态接口返回 ${res.status}`);
-      const json: ApiResponse<ProjectGitStatus[]> = await res.json();
-      if (!json.success) {
-        setProjectGitError(json.error || "Git 状态读取失败");
-        return;
-      }
-      setProjectGit(json.data ?? []);
+      const statuses = await getDataAdapter().projects.git();
+      setProjectGit(statuses);
       setProjectGitError(null);
     } catch (error) {
       // 单独兜底：git 探测失败不能影响书签 / 任务 / 笔记等主数据
@@ -56,16 +46,15 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     async (id: number) => {
       markGitRefreshing(id, true);
       try {
-        const res = await fetch(`/api/projects/git?id=${id}`);
-        const json: ApiResponse<ProjectGitStatus[]> = await res.json();
-        if (json.success && json.data && json.data[0]) {
-          const fresh = json.data[0];
+        const statuses = await getDataAdapter().projects.git(id);
+        const fresh = statuses[0];
+        if (fresh) {
           setProjectGit((prev) => [
             ...prev.filter((item) => item.projectId !== fresh.projectId),
             fresh,
           ]);
         } else {
-          showToast(json.error || "刷新 Git 状态失败", "error");
+          showToast("刷新 Git 状态失败", "error");
         }
       } catch (error) {
         showToast(errorMessage(error, "刷新 Git 状态失败"), "error");
@@ -78,9 +67,7 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
 
   const reload = useCallback(async () => {
     try {
-      const [projRes] = await Promise.all([fetch("/api/projects")]);
-      const projJson: ApiResponse<Project[]> = await projRes.json();
-      if (projJson.success) setProjects(projJson.data ?? []);
+      setProjects(await getDataAdapter().projects.list());
     } catch (error) {
       showToast(errorMessage(error, "加载项目失败"), "error");
     }
@@ -91,22 +78,9 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
     async (proj: Project, app?: string) => {
       const chosenApp = app || proj.ide || "Cursor";
       try {
-        const res = await fetch("/api/system/open", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ targetPath: proj.path, app: chosenApp }),
-        });
-        const json: ApiResponse = await res.json();
-        if (json.success) {
-          showToast(`已使用 ${chosenApp} 打开 ${proj.name} 🚀`);
-          await fetch("/api/projects", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: proj.id }),
-          });
-        } else {
-          showToast(json.error || "启动失败", "error");
-        }
+        await getDataAdapter().system.open(proj.path, chosenApp);
+        showToast(`已使用 ${chosenApp} 打开 ${proj.name} 🚀`);
+        await getDataAdapter().projects.touch(proj.id);
       } catch (error) {
         showToast(errorMessage(error, "启动失败"), "error");
       }
@@ -117,19 +91,10 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
   const addProject = useCallback(
     async (data: NewProjectInput) => {
       try {
-        const res = await fetch("/api/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        const json: ApiResponse<Project> = await res.json();
-        if (json.success && json.data) {
-          setProjects((prev) => [json.data!, ...prev]);
-          showToast("已录入工程项目 💻");
-          await refreshProjectGit(json.data.id);
-        } else {
-          showToast(json.error || "添加失败", "error");
-        }
+        const created = await getDataAdapter().projects.create(data);
+        setProjects((prev) => [created, ...prev]);
+        showToast("已录入工程项目 💻");
+        await refreshProjectGit(created.id);
       } catch (error) {
         showToast(errorMessage(error, "添加失败"), "error");
       }
@@ -140,15 +105,12 @@ export function useProjects(initial: Project[], showToast: ShowToast) {
   const deleteProject = useCallback(
     async (id: number) => {
       try {
-        const res = await fetch(`/api/projects?id=${id}`, { method: "DELETE" });
-        const json: ApiResponse = await res.json();
-        if (json.success) {
-          setProjects((prev) => prev.filter((p) => p.id !== id));
-          setProjectGit((prev) => prev.filter((item) => item.projectId !== id));
-          showToast("项目已移除");
-        }
-      } catch {
-        showToast("删除失败", "error");
+        await getDataAdapter().projects.remove(id);
+        setProjects((prev) => prev.filter((p) => p.id !== id));
+        setProjectGit((prev) => prev.filter((item) => item.projectId !== id));
+        showToast("项目已移除");
+      } catch (error) {
+        showToast(errorMessage(error, "删除失败"), "error");
       }
     },
     [showToast]

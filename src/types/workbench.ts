@@ -105,6 +105,13 @@ export interface SystemStats {
   };
 }
 
+export interface NewBookmarkInput {
+  title: string;
+  url: string;
+  category?: string;
+  icon?: string;
+}
+
 export interface NewTaskInput {
   title: string;
   description?: string;
@@ -176,6 +183,55 @@ export interface ExportPayload {
   version: number;
   exportedAt: string;
   data: ExportData;
+}
+
+/** 导入时按字段可选，服务端会补齐默认值 */
+export interface ImportPayload {
+  bookmarks?: Array<{
+    title: string;
+    url: string;
+    icon?: string;
+    category?: string;
+    sort_order?: number;
+    clicks?: number;
+  }>;
+  tasks?: Array<{
+    title: string;
+    description?: string;
+    status?: TaskStatus;
+    priority?: TaskPriority;
+    tags?: string;
+    due_date?: string | null;
+  }>;
+  notes?: Array<{
+    title: string;
+    content?: string;
+    category?: string;
+    is_snippet?: number;
+    language?: string;
+    is_pinned?: number;
+  }>;
+  projects?: Array<{
+    name: string;
+    path: string;
+    description?: string;
+    category?: string;
+    ide?: string;
+  }>;
+  prompts?: Array<{
+    title: string;
+    prompt: string;
+    category?: string;
+    tags?: string;
+  }>;
+}
+
+export interface ImportResult {
+  bookmarks: number;
+  tasks: number;
+  notes: number;
+  projects: number;
+  prompts: number;
 }
 
 /** 一键打包的工程上下文，用于喂给 AI 提示词 */

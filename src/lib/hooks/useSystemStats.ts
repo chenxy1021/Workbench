@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { ApiResponse, SystemStats } from "@/types/workbench";
+import { SystemStats } from "@/types/workbench";
+import { getDataAdapter } from "@/lib/data-adapter";
 
 /**
  * 系统 CPU / 内存状态是唯一的高频轮询数据（6 秒一次）。
@@ -26,12 +27,8 @@ function emit() {
 
 async function poll() {
   try {
-    const res = await fetch("/api/system/stats");
-    const json: ApiResponse<SystemStats> = await res.json();
-    if (json.success && json.data) {
-      snapshot = json.data;
-      emit();
-    }
+    snapshot = await getDataAdapter().system.stats();
+    emit();
   } catch {
     // 网络抖动时保留上一次快照，下一次轮询自动重试
   }

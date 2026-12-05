@@ -84,6 +84,7 @@ Workbench/
 │   │       └── WorkspaceView.tsx # 本地工程与 AI 提示词
 │   ├── lib/
 │   │   ├── db.ts               # SQLite 数据库单例与数据种子
+│   │   ├── data-adapter.ts     # 数据访问抽象（Web fetch / Tauri invoke）
 │   │   ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
 │   │   ├── useTheme.ts         # 主题状态（localStorage + 系统偏好）
 │   │   └── useWorkbench.ts     # 工作台数据与增删改查 Hook
@@ -97,7 +98,7 @@ Workbench/
 ---
 
 ## 🔮 未来扩展计划
-- [ ] 接入 Tauri / Electron：打包为纯正的 `.dmg` macOS 独立桌面客户端。
+- [ ] 接入 Tauri / Electron：打包为纯正的 `.dmg` macOS 独立桌面客户端。数据访问已抽象为 `DataAdapter` 并预留 Tauri `invoke` 适配器，Command 契约与打包步骤见 [docs/tauri-integration.md](docs/tauri-integration.md)。
 - [ ] 桌面小组件 (Widgets) 自定义拖拽与排序。
 - [x] 本地 Git 仓库状态自动侦测（分支名称、未提交变更数）。
 - [x] 浅色模式与主题切换（浅色 / 深色 / 跟随系统）。

@@ -31,7 +31,9 @@ import {
   NewProjectInput,
   NewPromptInput,
   DetailItem,
+  ImportPayload,
 } from "@/types/workbench";
+import { getDataAdapter } from "@/lib/data-adapter";
 
 type NotifyType = "success" | "error" | "info";
 
@@ -224,33 +226,26 @@ export function WorkspaceView({
 
   const exportJson = async () => {
     try {
-      const res = await fetch("/api/data/export");
-      const json = await res.json();
-      if (!json.success) {
-        notify(json.error || "导出失败", "error");
-        return;
-      }
+      const payload = await getDataAdapter().data.exportJson();
       const stamp = new Date().toISOString().slice(0, 10);
       downloadBlob(
-        new Blob([JSON.stringify(json.data, null, 2)], { type: "application/json" }),
+        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
         `workbench-${stamp}.json`
       );
       notify("已导出 JSON 备份");
-    } catch {
-      notify("导出失败", "error");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "导出失败", "error");
     }
   };
 
   const exportMarkdown = async () => {
     try {
-      const res = await fetch("/api/data/export?format=markdown");
-      if (!res.ok) throw new Error(String(res.status));
-      const text = await res.text();
+      const text = await getDataAdapter().data.exportMarkdown();
       const stamp = new Date().toISOString().slice(0, 10);
       downloadBlob(new Blob([text], { type: "text/markdown" }), `workbench-${stamp}.md`);
       notify("已导出 Markdown 文档");
-    } catch {
-      notify("导出失败", "error");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "导出失败", "error");
     }
   };
 
@@ -258,26 +253,24 @@ export function WorkspaceView({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+
+    let payload: ImportPayload;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as { data?: unknown };
-      const res = await fetch("/api/data/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: importMode, data: parsed.data ?? parsed }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        notify(json.error || "导入失败", "error");
-        return;
-      }
-      const counts = json.data;
+      const parsed = JSON.parse(await file.text()) as { data?: ImportPayload };
+      payload = parsed.data ?? (parsed as ImportPayload);
+    } catch {
+      notify("导入失败：文件不是有效的 JSON", "error");
+      return;
+    }
+
+    try {
+      const counts = await getDataAdapter().data.importData(importMode, payload);
       notify(
         `导入完成：书签 ${counts.bookmarks} · 任务 ${counts.tasks} · 笔记 ${counts.notes} · 工程 ${counts.projects} · 提示词 ${counts.prompts}`
       );
       await onRefreshAll?.();
-    } catch {
-      notify("导入失败：文件不是有效的 JSON", "error");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "导入失败", "error");
     }
   };
 
