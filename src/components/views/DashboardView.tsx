@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Cpu,
@@ -15,8 +15,30 @@ import {
   ArrowUpRight,
   FolderGit2,
   CheckCircle2,
+  GripVertical,
+  SlidersHorizontal,
+  PanelRight,
 } from "lucide-react";
-import { Bookmark, Task, Note, Project, NavTab } from "@/types/workbench";
+import {
+  DndContext,
+  DragEndEvent,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  Bookmark,
+  DashboardLayout,
+  DashboardWidgetId,
+  DetailItem,
+  NavTab,
+  Note,
+  Project,
+  Task,
+} from "@/types/workbench";
 import { useSystemStats } from "@/lib/hooks/useSystemStats";
 
 interface DashboardViewProps {
@@ -28,6 +50,93 @@ interface DashboardViewProps {
   onToggleTask: (task: Task) => void;
   onOpenProject: (proj: Project) => void;
   onNavigateTab: (tab: NavTab) => void;
+  onOpenDetail?: (item: DetailItem) => void;
+}
+
+const DEFAULT_ORDER: DashboardWidgetId[] = [
+  "hero",
+  "monitor",
+  "launcher",
+  "tasks",
+  "note",
+  "projects",
+];
+
+const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
+  hero: "问候与快捷入口",
+  monitor: "系统状态",
+  launcher: "高频启动台",
+  tasks: "待办精选",
+  note: "置顶速记",
+  projects: "本地开发工作区",
+};
+
+const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
+  hero: "md:col-span-7",
+  monitor: "md:col-span-5",
+  launcher: "md:col-span-8",
+  tasks: "md:col-span-4",
+  note: "md:col-span-6",
+  projects: "md:col-span-6",
+};
+
+const WIDGET_CARD: Record<DashboardWidgetId, string> = {
+  hero: "glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col justify-between",
+  monitor: "glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between",
+  launcher: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  tasks: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  note: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  projects: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+};
+
+function normalizeLayout(input: Partial<DashboardLayout> | null): DashboardLayout {
+  const known = (ids: unknown): DashboardWidgetId[] =>
+    Array.isArray(ids)
+      ? ids.filter((id): id is DashboardWidgetId => DEFAULT_ORDER.includes(id as DashboardWidgetId))
+      : [];
+  const savedOrder = known(input?.order);
+  const order = [...savedOrder, ...DEFAULT_ORDER.filter((id) => !savedOrder.includes(id))];
+  const hidden = known(input?.hidden);
+  return { order, hidden };
+}
+
+function SortableWidget({
+  id,
+  span,
+  cardClassName,
+  delay,
+  children,
+}: {
+  id: DashboardWidgetId;
+  span: string;
+  cardClassName: string;
+  delay: number;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
+
+  return (
+    <motion.div
+      ref={setNodeRef}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay }}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`${span} relative ${isDragging ? "z-30 opacity-90" : ""}`}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        title="拖动调整顺序"
+        className="absolute -top-1.5 -left-1.5 z-30 p-1 rounded-md bg-surface-2 border border-line text-fg-subtle hover:text-fg-strong opacity-0 hover:opacity-100 focus:opacity-100 cursor-grab active:cursor-grabbing transition-opacity"
+      >
+        <GripVertical className="w-3 h-3" />
+      </button>
+      <div className={`${cardClassName} h-full`}>{children}</div>
+    </motion.div>
+  );
 }
 
 export function DashboardView({
@@ -39,10 +148,62 @@ export function DashboardView({
   onToggleTask,
   onOpenProject,
   onNavigateTab,
+  onOpenDetail,
 }: DashboardViewProps) {
   // 系统指标只在本组件订阅，CPU/内存刷新不会牵连整页
   const systemStats = useSystemStats();
   const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
+  const [layout, setLayout] = useState<DashboardLayout>(() => normalizeLayout(null));
+  const [layoutOpen, setLayoutOpen] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled || !json.success) return;
+        const raw = json.data?.["dashboard-layout"];
+        if (typeof raw !== "string") return;
+        try {
+          setLayout(normalizeLayout(JSON.parse(raw) as Partial<DashboardLayout>));
+        } catch {
+          // 配置损坏时回落到默认布局
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const persist = useCallback((next: DashboardLayout) => {
+    setLayout(next);
+    void fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "dashboard-layout", value: JSON.stringify(next) }),
+    }).catch(() => {});
+  }, []);
+
+  const toggleWidget = (id: DashboardWidgetId) => {
+    const hidden = layout.hidden.includes(id)
+      ? layout.hidden.filter((item) => item !== id)
+      : [...layout.hidden, id];
+    persist({ ...layout, hidden });
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = layout.order.indexOf(active.id as DashboardWidgetId);
+    const newIndex = layout.order.indexOf(over.id as DashboardWidgetId);
+    if (oldIndex < 0 || newIndex < 0) return;
+    persist({ ...layout, order: arrayMove(layout.order, oldIndex, newIndex) });
+  };
 
   // Time-aware greeting
   const hour = new Date().getHours();
@@ -62,14 +223,8 @@ export function DashboardView({
     subGreeting = "享受沉浸式编码与创作。";
   }
 
-  const topBookmarks = [...bookmarks]
-    .sort((a, b) => b.clicks - a.clicks)
-    .slice(0, 8);
-
-  const pendingTasks = tasks
-    .filter((t) => t.status !== "done")
-    .slice(0, 4);
-
+  const topBookmarks = [...bookmarks].sort((a, b) => b.clicks - a.clicks).slice(0, 8);
+  const pendingTasks = tasks.filter((t) => t.status !== "done").slice(0, 4);
   const pinnedNote = notes.find((n) => n.is_pinned === 1) || notes[0];
 
   const handleCopy = (id: number, text: string) => {
@@ -81,351 +236,396 @@ export function DashboardView({
   const cpuPercent = systemStats?.cpu?.usagePercent ?? 0;
   const memPercent = systemStats?.memory?.usagePercent ?? 0;
 
-  return (
-    <div className="space-y-6 pb-24">
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        
-        {/* Bento 1: Hero Greeting & Fast Actions (Span 7) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="md:col-span-7 glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col justify-between"
-        >
-          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+  const visibleOrder = layout.order.filter(
+    (id) => !layout.hidden.includes(id) && (id !== "note" || Boolean(pinnedNote))
+  );
 
-          <div className="relative z-10 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>苹果风格极客空间</span>
-            </div>
+  const widgets: Record<DashboardWidgetId, React.ReactNode> = {
+    hero: (
+      <>
+        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-fg-strong">
-              {greeting}
-            </h1>
-            <p className="text-xs sm:text-sm text-fg-muted max-w-md leading-relaxed">
-              {subGreeting} 当前核心架构及 SQLite 数据中枢处于就绪状态。
-            </p>
+        <div className="relative z-10 space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>苹果风格极客空间</span>
           </div>
 
-          <div className="relative z-10 pt-6 flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => onNavigateTab("kanban")}
-              className="px-4 py-2 rounded-xl bg-blue-600/80 hover:bg-blue-600 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5"
-            >
-              <span>查看进行中任务</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => onNavigateTab("notes")}
-              className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
-            >
-              灵感速记
-            </button>
-            <button
-              onClick={() => onNavigateTab("workspace")}
-              className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
-            >
-              本地工程
-            </button>
-          </div>
-        </motion.div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-fg-strong">
+            {greeting}
+          </h1>
+          <p className="text-xs sm:text-sm text-fg-muted max-w-md leading-relaxed">
+            {subGreeting} 当前核心架构及 SQLite 数据中枢处于就绪状态。
+          </p>
+        </div>
 
-        {/* Bento 2: Hardware Monitor (Span 5) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="md:col-span-5 glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between pb-4 border-b border-line-subtle">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-semibold text-fg uppercase tracking-wider">
-                系统状态
-              </span>
+        <div className="relative z-10 pt-6 flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => onNavigateTab("kanban")}
+            className="px-4 py-2 rounded-xl bg-blue-600/80 hover:bg-blue-600 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5"
+          >
+            <span>查看进行中任务</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onNavigateTab("notes")}
+            className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
+          >
+            灵感速记
+          </button>
+          <button
+            onClick={() => onNavigateTab("workspace")}
+            className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
+          >
+            本地工程
+          </button>
+        </div>
+      </>
+    ),
+
+    monitor: (
+      <>
+        <div className="flex items-center justify-between pb-4 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Cpu className="w-4 h-4" />
             </div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-              正常运行
+            <span className="text-xs font-semibold text-fg uppercase tracking-wider">系统状态</span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+            正常运行
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 my-4">
+          <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
+              <span>处理器负载</span>
+              <Cpu className="w-3.5 h-3.5 text-blue-400" />
+            </div>
+            <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">{cpuPercent}%</div>
+            <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(cpuPercent, 100)}%` }}
+              />
+            </div>
+            <span className="text-[10px] text-fg-subtle mt-1 truncate">
+              {systemStats?.cpu?.cores ?? 8} 核心
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 my-4">
-            {/* CPU Metric */}
-            <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
-                <span>处理器负载</span>
-                <Cpu className="w-3.5 h-3.5 text-blue-400" />
-              </div>
-              <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">
-                {cpuPercent}%
-              </div>
-              <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
-                <div
-                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(cpuPercent, 100)}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-fg-subtle mt-1 truncate">
-                {systemStats?.cpu?.cores ?? 8} 核心
-              </span>
+          <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
+              <span>内存占用</span>
+              <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
             </div>
-
-            {/* RAM Metric */}
-            <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
-                <span>内存占用</span>
-                <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
-              <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">
-                {memPercent}%
-              </div>
-              <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
-                <div
-                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(memPercent, 100)}%` }}
-                />
-              </div>
-              <span className="num-tabular text-[10px] text-fg-subtle mt-1 truncate">
-                {systemStats?.memory?.usedGb ?? "0"} / {systemStats?.memory?.totalGb ?? "0"} GB
-              </span>
+            <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">{memPercent}%</div>
+            <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(memPercent, 100)}%` }}
+              />
             </div>
+            <span className="num-tabular text-[10px] text-fg-subtle mt-1 truncate">
+              {systemStats?.memory?.usedGb ?? "0"} / {systemStats?.memory?.totalGb ?? "0"} GB
+            </span>
           </div>
+        </div>
 
-          <div className="pt-3 border-t border-line-subtle flex items-center justify-between text-[11px] text-fg-subtle font-mono">
-            <span>主机: {systemStats?.system?.hostname || "chenxyMac"}</span>
-            <span className="num-tabular">运行:             {systemStats?.system?.uptimeHours || "0"} 小时</span>
+        <div className="pt-3 border-t border-line-subtle flex items-center justify-between text-[11px] text-fg-subtle font-mono">
+          <span>主机: {systemStats?.system?.hostname || "chenxyMac"}</span>
+          <span className="num-tabular">运行: {systemStats?.system?.uptimeHours || "0"} 小时</span>
+        </div>
+      </>
+    ),
+
+    launcher: (
+      <>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4 text-amber-400" />
+            <h2 className="text-sm font-semibold text-fg-strong">高频启动台</h2>
           </div>
-        </motion.div>
+          <button
+            onClick={() => onNavigateTab("launcher")}
+            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
+          >
+            全部书签 ({bookmarks.length})
+            <ArrowUpRight className="w-3 h-3" />
+          </button>
+        </div>
 
-        {/* Bento 3: Quick Launch Grid (Span 8) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="md:col-span-8 glass-card rounded-3xl p-6 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Flame className="w-4 h-4 text-amber-400" />
-              <h2 className="text-sm font-semibold text-fg-strong">高频启动台</h2>
-            </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {topBookmarks.map((bm) => (
             <button
-              onClick={() => onNavigateTab("launcher")}
-              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
+              key={bm.id}
+              onClick={() => onOpenBookmark(bm)}
+              className="group p-3 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line-strong active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
             >
-              全部书签 ({bookmarks.length})
-              <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
+              <div className="flex items-start justify-between">
+                <span className="w-8 h-8 rounded-xl bg-surface-2 group-hover:bg-blue-500/20 text-fg group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-line">
+                  {bm.title.slice(0, 1)}
+                </span>
+                <ExternalLink className="w-3.5 h-3.5 text-fg-faint group-hover:text-fg-muted transition-colors" />
+              </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {topBookmarks.map((bm) => (
-              <button
-                key={bm.id}
-                onClick={() => onOpenBookmark(bm)}
-                className="group p-3 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line-strong active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
+              <div>
+                <div className="text-xs font-medium text-fg-strong truncate">{bm.title}</div>
+                <div className="text-[10px] text-fg-subtle group-hover:text-fg-muted truncate">
+                  {bm.category || "常用"}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </>
+    ),
+
+    tasks: (
+      <>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-fg-strong">待办精选</h2>
+          </div>
+          <button
+            onClick={() => onNavigateTab("kanban")}
+            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
+          >
+            看板视图
+            <ArrowUpRight className="w-3 h-3" />
+          </button>
+        </div>
+
+        <div className="space-y-2.5 my-2">
+          {pendingTasks.length === 0 ? (
+            <div className="py-8 text-center text-xs text-fg-subtle">
+              暂无待办事项，尽享轻松时刻 ✨
+            </div>
+          ) : (
+            pendingTasks.map((task) => (
+              <div
+                key={task.id}
+                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-1 border border-line-subtle hover:border-line transition-colors"
               >
-                <div className="flex items-start justify-between">
-                  <span className="w-8 h-8 rounded-xl bg-surface-2 group-hover:bg-blue-500/20 text-fg group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-line">
-                    {bm.title.slice(0, 1)}
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 text-fg-faint group-hover:text-fg-muted transition-colors" />
-                </div>
-
-                <div>
-                  <div className="text-xs font-medium text-fg-strong group-hover:text-fg-strong truncate">
-                    {bm.title}
-                  </div>
-                  <div className="text-[10px] text-fg-subtle group-hover:text-fg-muted truncate">
-                    {bm.category || "常用"}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Bento 4: Active Tasks (Span 4) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="md:col-span-4 glass-card rounded-3xl p-6 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-sm font-semibold text-fg-strong">待办精选</h2>
-            </div>
-            <button
-              onClick={() => onNavigateTab("kanban")}
-              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
-            >
-              看板视图
-              <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-
-          <div className="space-y-2.5 my-2">
-            {pendingTasks.length === 0 ? (
-              <div className="py-8 text-center text-xs text-fg-subtle">
-                暂无待办事项，尽享轻松时刻 ✨
-              </div>
-            ) : (
-              pendingTasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-1 border border-line-subtle hover:border-line transition-colors"
+                <button
+                  onClick={() => onToggleTask(task)}
+                  className="mt-0.5 text-fg-subtle hover:text-emerald-400 active:scale-90 transition-all"
                 >
+                  <Circle className="w-3.5 h-3.5" />
+                </button>
+                <div className="flex-1 min-w-0">
                   <button
-                    onClick={() => onToggleTask(task)}
-                    className="mt-0.5 text-fg-subtle hover:text-emerald-400 active:scale-90 transition-all"
+                    onClick={() => onOpenDetail?.({ kind: "task", item: task })}
+                    className="text-xs text-fg font-medium truncate text-left w-full hover:text-fg-strong transition-colors"
                   >
-                    <Circle className="w-3.5 h-3.5" />
+                    {task.title}
                   </button>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-fg font-medium truncate">
-                      {task.title}
-                    </div>
-                    {task.priority && (
-                      <span
-                        className={`inline-block text-[9px] px-1.5 py-0.2 rounded font-medium mt-1 ${
-                          task.priority === "urgent"
-                            ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                            : task.priority === "high"
+                  {task.priority && (
+                    <span
+                      className={`inline-block text-[9px] px-1.5 py-0.2 rounded font-medium mt-1 ${
+                        task.priority === "urgent"
+                          ? "bg-red-500/20 text-red-400 border border-red-500/30"
+                          : task.priority === "high"
                             ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
                             : "bg-blue-500/20 text-blue-400 border border-blue-500/30"
-                        }`}
-                      >
-                        {task.priority === "urgent" ? "紧急" : task.priority === "high" ? "重要" : "普通"}
-                      </span>
-                    )}
-                  </div>
+                      }`}
+                    >
+                      {task.priority === "urgent"
+                        ? "紧急"
+                        : task.priority === "high"
+                          ? "重要"
+                          : "普通"}
+                    </span>
+                  )}
                 </div>
-              ))
-            )}
-          </div>
-
-          <div className="pt-2 text-right">
-            <span className="num-tabular text-[11px] text-fg-subtle">
-              剩余 {tasks.filter((t) => t.status !== "done").length} 项待处理
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Bento 5: Pinned Snippet / Note (Span 6) */}
-        {pinnedNote && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="md:col-span-6 glass-card rounded-3xl p-6 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                  {pinnedNote.is_snippet === 1 ? "常用代码片段" : "置顶速记"}
-                </span>
-                <h3 className="text-sm font-semibold text-fg-strong truncate">
-                  {pinnedNote.title}
-                </h3>
               </div>
+            ))
+          )}
+        </div>
+
+        <div className="pt-2 text-right">
+          <span className="num-tabular text-[11px] text-fg-subtle">
+            剩余 {tasks.filter((t) => t.status !== "done").length} 项待处理
+          </span>
+        </div>
+      </>
+    ),
+
+    note: pinnedNote && (
+      <>
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-violet-500/20 text-violet-300 border border-violet-500/30 shrink-0">
+              {pinnedNote.is_snippet === 1 ? "常用代码片段" : "置顶速记"}
+            </span>
+            <h3 className="text-sm font-semibold text-fg-strong truncate">{pinnedNote.title}</h3>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenDetail && (
               <button
-                onClick={() => handleCopy(pinnedNote.id, pinnedNote.content)}
-                className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg-muted hover:text-fg-strong transition-all text-xs flex items-center gap-1"
+                onClick={() => onOpenDetail({ kind: "note", item: pinnedNote })}
+                title="查看详情"
+                className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong transition-all text-xs"
               >
-                {copiedNoteId === pinnedNote.id ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[10px] text-emerald-400">已复制</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span className="text-[10px]">复制</span>
-                  </>
-                )}
+                <PanelRight className="w-3.5 h-3.5" />
               </button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-code border border-line-subtle font-mono text-xs text-fg overflow-x-auto whitespace-pre-wrap max-h-36">
-              {pinnedNote.content}
-            </div>
-
-            <div className="pt-3 text-right">
-              <button
-                onClick={() => onNavigateTab("notes")}
-                className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
-              >
-                查看全部笔记 →
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Bento 6: Local Projects (Span 6) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="md:col-span-6 glass-card rounded-3xl p-6 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <FolderGit2 className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-semibold text-fg-strong">本地开发工作区</h3>
-            </div>
+            )}
             <button
-              onClick={() => onNavigateTab("workspace")}
-              className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
+              onClick={() => handleCopy(pinnedNote.id, pinnedNote.content)}
+              className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg-muted hover:text-fg-strong transition-all text-xs flex items-center gap-1"
             >
-              管理项目 ({projects.length}) →
+              {copiedNoteId === pinnedNote.id ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-[10px] text-emerald-400">已复制</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span className="text-[10px]">复制</span>
+                </>
+              )}
             </button>
           </div>
+        </div>
 
-          <div className="space-y-2.5">
-            {projects.slice(0, 2).map((proj) => (
-              <div
-                key={proj.id}
-                className="p-3 rounded-2xl bg-surface-1 border border-line-subtle hover:border-line flex items-center justify-between transition-colors"
-              >
-                <div className="min-w-0 pr-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-                    <span className="text-xs font-semibold text-fg-strong truncate">
-                      {proj.name}
-                    </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted">
-                      {proj.category || "开发"}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-fg-subtle font-mono truncate mt-0.5">
-                    {proj.path}
-                  </div>
+        <div className="p-3.5 rounded-xl bg-code border border-line-subtle font-mono text-xs text-fg overflow-x-auto whitespace-pre-wrap max-h-36">
+          {pinnedNote.content}
+        </div>
+
+        <div className="pt-3 text-right">
+          <button
+            onClick={() => onNavigateTab("notes")}
+            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
+          >
+            查看全部笔记 →
+          </button>
+        </div>
+      </>
+    ),
+
+    projects: (
+      <>
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <FolderGit2 className="w-4 h-4 text-cyan-400" />
+            <h3 className="text-sm font-semibold text-fg-strong">本地开发工作区</h3>
+          </div>
+          <button
+            onClick={() => onNavigateTab("workspace")}
+            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
+          >
+            管理项目 ({projects.length}) →
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          {projects.slice(0, 2).map((proj) => (
+            <div
+              key={proj.id}
+              className="p-3 rounded-2xl bg-surface-1 border border-line-subtle hover:border-line flex items-center justify-between transition-colors"
+            >
+              <div className="min-w-0 pr-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
+                  <button
+                    onClick={() => onOpenDetail?.({ kind: "project", item: proj })}
+                    className="text-xs font-semibold text-fg-strong truncate hover:underline text-left"
+                  >
+                    {proj.name}
+                  </button>
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted">
+                    {proj.category || "开发"}
+                  </span>
                 </div>
-
-                <button
-                  onClick={() => onOpenProject(proj)}
-                  className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
-                >
-                  <Play className="w-3 h-3 fill-current" />
-                  <span>打开</span>
-                </button>
+                <div className="text-[11px] text-fg-subtle font-mono truncate mt-0.5">
+                  {proj.path}
+                </div>
               </div>
+
+              <button
+                onClick={() => onOpenProject(proj)}
+                className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                <span>打开</span>
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-2 text-right">
+          <span className="text-[11px] text-fg-subtle font-mono">支持用 Cursor / VS Code 打开</span>
+        </div>
+      </>
+    ),
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] text-fg-subtle">拖动卡片左上角手柄可调整顺序，布局会保存到本地数据库</p>
+        <div className="relative">
+          <button
+            onClick={() => setLayoutOpen((open) => !open)}
+            className="px-3 py-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            布局
+          </button>
+
+          {layoutOpen && (
+            <div className="absolute right-0 mt-2 z-40 w-56 glass-panel rounded-2xl p-3 border border-line shadow-xl">
+              <div className="text-[10px] uppercase tracking-wider text-fg-subtle px-1 pb-2">
+                显示模块
+              </div>
+              <div className="space-y-1">
+                {DEFAULT_ORDER.map((id) => (
+                  <label
+                    key={id}
+                    className="flex items-center gap-2.5 px-1 py-1.5 rounded-lg hover:bg-surface-1 cursor-pointer text-xs text-fg"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!layout.hidden.includes(id)}
+                      onChange={() => toggleWidget(id)}
+                      className="accent-blue-500"
+                    />
+                    {WIDGET_LABEL[id]}
+                  </label>
+                ))}
+              </div>
+              <button
+                onClick={() => persist(normalizeLayout(null))}
+                className="w-full mt-2 px-2 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-fg-muted text-[11px] transition-colors"
+              >
+                恢复默认布局
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={visibleOrder} strategy={rectSortingStrategy}>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+            {visibleOrder.map((id, index) => (
+              <SortableWidget
+                key={id}
+                id={id}
+                span={WIDGET_SPAN[id]}
+                cardClassName={WIDGET_CARD[id]}
+                delay={index * 0.04}
+              >
+                {widgets[id]}
+              </SortableWidget>
             ))}
           </div>
-
-          <div className="pt-2 text-right">
-            <span className="text-[11px] text-fg-subtle font-mono">
-              支持用 Cursor / VS Code 打开
-            </span>
-          </div>
-        </motion.div>
-
-      </div>
+        </SortableContext>
+      </DndContext>
     </div>
   );
 }

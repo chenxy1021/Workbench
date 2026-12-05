@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { WorkbenchInitialData } from "@/types/workbench";
+import {
+  ApiResponse,
+  Project,
+  ProjectContextPayload,
+  WorkbenchInitialData,
+} from "@/types/workbench";
+import { errorMessage } from "./hooks/types";
 import { useToast } from "./hooks/useToast";
 import { useBookmarks } from "./hooks/useBookmarks";
 import { useTasks } from "./hooks/useTasks";
@@ -27,6 +33,47 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
   const { reload: reloadNotes } = notesApi;
   const { reload: reloadProjects } = projectsApi;
   const { reload: reloadPrompts } = promptsApi;
+  const { prompts } = promptsApi;
+
+  const copyText = useCallback(
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制到剪贴板");
+      } catch {
+        showToast("复制失败，请手动选择文本", "error");
+      }
+    },
+    [showToast]
+  );
+
+  /**
+   * 打包工程上下文：抓取 git 分支 / 最近提交 / 顶层目录 / diff，
+   * 若提示词库里存在 {{context}} 模板则自动套入，最后复制到剪贴板。
+   */
+  const packProjectContext = useCallback(
+    async (project: Project) => {
+      try {
+        const res = await fetch(`/api/projects/context?id=${project.id}`);
+        const json: ApiResponse<ProjectContextPayload> = await res.json();
+        if (!json.success || !json.data) {
+          showToast(json.error || "打包工程上下文失败", "error");
+          return;
+        }
+        const template = prompts.find((prompt) => prompt.prompt.includes("{{context}}"));
+        const text = template
+          ? template.prompt.replaceAll("{{context}}", json.data.text)
+          : json.data.text;
+        await copyText(text);
+        showToast(
+          template ? `已套用「${template.title}」并复制工程上下文` : "工程上下文已复制"
+        );
+      } catch (error) {
+        showToast(errorMessage(error, "打包工程上下文失败"), "error");
+      }
+    },
+    [copyText, prompts, showToast]
+  );
 
   const fetchAll = useCallback(async () => {
     setIsRefreshing(true);
@@ -52,5 +99,8 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
     toasts,
     isRefreshing,
     fetchAll,
+    showToast,
+    copyText,
+    packProjectContext,
   };
 }

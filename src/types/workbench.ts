@@ -138,6 +138,58 @@ export interface NewPromptInput {
   tags?: string;
 }
 
+/** 仪表盘便当格子的标识：用于自定义排序 / 显隐 */
+export type DashboardWidgetId =
+  | "hero"
+  | "monitor"
+  | "launcher"
+  | "tasks"
+  | "note"
+  | "projects";
+
+export interface DashboardLayout {
+  order: DashboardWidgetId[];
+  hidden: DashboardWidgetId[];
+}
+
+export interface SearchResult {
+  notes: Note[];
+  bookmarks: Bookmark[];
+}
+
+/** 统一详情抽屉承载的事项类型 */
+export type DetailItem =
+  | { kind: "task"; item: Task }
+  | { kind: "note"; item: Note }
+  | { kind: "bookmark"; item: Bookmark }
+  | { kind: "project"; item: Project };
+
+export interface ExportData {
+  bookmarks: Bookmark[];
+  tasks: Task[];
+  notes: Note[];
+  projects: Project[];
+  prompts: AIPrompt[];
+}
+
+export interface ExportPayload {
+  version: number;
+  exportedAt: string;
+  data: ExportData;
+}
+
+/** 一键打包的工程上下文，用于喂给 AI 提示词 */
+export interface ProjectContextPayload {
+  projectId: number;
+  name: string;
+  path: string;
+  branch?: string;
+  stagedDiff: string;
+  recentCommits: string;
+  tree: string;
+  text: string;
+}
+
 /** 服务端首屏直出的初始数据，注入客户端后无需再等挂载请求 */
 export interface WorkbenchInitialData {
   bookmarks: Bookmark[];

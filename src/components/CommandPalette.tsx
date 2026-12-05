@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -12,8 +12,22 @@ import {
   Compass,
   ArrowRight,
   Sparkles,
+  ClipboardPaste,
+  CornerDownLeft,
 } from "lucide-react";
-import { Bookmark, Task, Note, Project, NavTab } from "@/types/workbench";
+import {
+  ApiResponse,
+  Bookmark,
+  DetailItem,
+  NavTab,
+  NewNoteInput,
+  NewTaskInput,
+  Note,
+  Project,
+  SearchResult,
+  Task,
+  TaskPriority,
+} from "@/types/workbench";
 
 const statusLabels: Record<string, string> = {
   todo: "待办",
@@ -28,6 +42,8 @@ const priorityLabels: Record<string, string> = {
   urgent: "紧急",
 };
 
+const IDE_ORDER = ["Cursor", "VS Code", "Terminal"];
+
 interface CommandPaletteProps {
   isOpen: boolean;
   onOpen: () => void;
@@ -37,7 +53,12 @@ interface CommandPaletteProps {
   tasks: Task[];
   notes: Note[];
   projects: Project[];
-  onOpenProject: (proj: Project) => void;
+  onOpenProject: (proj: Project, app?: string) => void;
+  onOpenBookmark?: (bm: Bookmark) => void;
+  onAddTask: (data: NewTaskInput) => void | Promise<void>;
+  onAddNote: (data: NewNoteInput) => void | Promise<void>;
+  onOpenDetail?: (item: DetailItem) => void;
+  onNotify?: (message: string, type?: "success" | "error") => void;
 }
 
 interface CommandItem {
@@ -46,6 +67,36 @@ interface CommandItem {
   subtitle: string;
   icon: React.ReactNode;
   action: () => void;
+  kind?: "project" | "note" | "task" | "bookmark";
+  projectId?: number;
+  disabled?: boolean;
+}
+
+/** 解析 `t 标题 !high` 动词指令 */
+function parseTaskVerb(raw: string): { title: string; priority: TaskPriority } | null {
+  const match = raw.match(/^t(?:\s+([\s\S]*))?$/);
+  if (!match) return null;
+
+  let priority: TaskPriority = "medium";
+  const title = (match[1] ?? "")
+    .replace(/(?:^|\s)!(high|h|urgent|u|medium|med|m|low|l)(?=\s|$)/gi, (_all, flag: string) => {
+      const key = flag.toLowerCase();
+      if (key === "h" || key === "high") priority = "high";
+      else if (key === "u" || key === "urgent") priority = "urgent";
+      else if (key === "l" || key === "low") priority = "low";
+      else priority = "medium";
+      return "";
+    })
+    .trim();
+
+  return { title, priority };
+}
+
+/** 解析 `n 标题` 动词指令（内容取剪贴板） */
+function parseNoteVerb(raw: string): { title: string } | null {
+  const match = raw.match(/^n(?:\s+([\s\S]*))?$/);
+  if (!match) return null;
+  return { title: (match[1] ?? "").trim() };
 }
 
 export function CommandPalette({
@@ -58,9 +109,16 @@ export function CommandPalette({
   notes,
   projects,
   onOpenProject,
+  onOpenBookmark,
+  onAddTask,
+  onAddNote,
+  onOpenDetail,
+  onNotify,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [remote, setRemote] = useState<(SearchResult & { q: string }) | null>(null);
+  const [projectIde, setProjectIde] = useState<Record<number, string>>({});
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -86,6 +144,29 @@ export function CommandPalette({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onOpen, onClose]);
+
+  // 书签 / 笔记走后端 SQLite FTS5；输入停顿后再请求，避免每个字符都打库
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (trimmed.length < 2 || /^[tn](\s|$)/.test(trimmed)) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
+        .then((res) => res.json())
+        .then((json: ApiResponse<SearchResult>) => {
+          if (json.success && json.data) {
+            setRemote({ q: trimmed, ...json.data });
+          }
+        })
+        .catch(() => {
+          // 全文检索失败时回落到本地过滤
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [trimmed]);
 
   const defaultActions: CommandItem[] = [
     {
@@ -125,10 +206,62 @@ export function CommandPalette({
     },
   ];
 
-  const q = query.trim().toLowerCase();
+  const q = trimmed.toLowerCase();
   const searchResults: CommandItem[] = [];
 
-  if (!q) {
+  const taskVerb = parseTaskVerb(trimmed);
+  const noteVerb = parseNoteVerb(trimmed);
+
+  const saveClipboardNote = async (titleSeed: string) => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        onNotify?.("剪贴板为空，未创建速记", "error");
+        return;
+      }
+      const firstLine = text.trim().split("\n")[0].slice(0, 60);
+      onAddNote({
+        title: titleSeed || firstLine || "剪贴板片段",
+        content: text,
+        category: "剪贴板",
+        is_snippet: 0,
+        is_pinned: 0,
+      });
+    } catch {
+      onNotify?.("读取剪贴板失败，请检查浏览器权限", "error");
+    }
+  };
+
+  if (taskVerb) {
+    const hasTitle = taskVerb.title.length > 0;
+    searchResults.push({
+      id: "verb-task",
+      title: hasTitle ? `新建任务：${taskVerb.title}` : "新建任务（继续输入标题）",
+      subtitle: hasTitle
+        ? `优先级 ${priorityLabels[taskVerb.priority]} · 状态 待办 · 回车创建`
+        : "例如：t 优化登录页 !high",
+      icon: <CheckSquare className="w-4 h-4 text-emerald-400" />,
+      disabled: !hasTitle,
+      action: () => {
+        if (!hasTitle) return;
+        void onAddTask({
+          title: taskVerb.title,
+          priority: taskVerb.priority,
+          status: "todo",
+        });
+      },
+    });
+  } else if (noteVerb) {
+    searchResults.push({
+      id: "verb-note",
+      title: noteVerb.title ? `保存剪贴板片段：${noteVerb.title}` : "保存剪贴板为速记",
+      subtitle: "读取当前剪贴板文本，写入「剪贴板」分类 · 回车保存",
+      icon: <ClipboardPaste className="w-4 h-4 text-violet-400" />,
+      action: () => {
+        void saveClipboardNote(noteVerb.title);
+      },
+    });
+  } else if (!q) {
     searchResults.push(...defaultActions);
   } else {
     defaultActions.forEach((a) => {
@@ -137,40 +270,62 @@ export function CommandPalette({
       }
     });
 
-    bookmarks.forEach((bm) => {
-      if (bm.title.toLowerCase().includes(q) || bm.url.toLowerCase().includes(q) || bm.category.toLowerCase().includes(q)) {
-        searchResults.push({
-          id: `bm-${bm.id}`,
-          title: bm.title,
-          subtitle: `${bm.category} • ${bm.url}`,
-          icon: <ExternalLink className="w-4 h-4 text-blue-400" />,
-          action: () => window.open(bm.url, "_blank"),
-        });
-      }
+    const remoteFresh = remote && remote.q === trimmed ? remote : null;
+    const bookmarkMatches = remoteFresh
+      ? remoteFresh.bookmarks
+      : bookmarks.filter(
+          (bm) =>
+            bm.title.toLowerCase().includes(q) ||
+            bm.url.toLowerCase().includes(q) ||
+            bm.category.toLowerCase().includes(q)
+        );
+    bookmarkMatches.forEach((bm) => {
+      searchResults.push({
+        id: `bm-${bm.id}`,
+        title: bm.title,
+        subtitle: `${bm.category} • ${bm.url}`,
+        icon: <ExternalLink className="w-4 h-4 text-blue-400" />,
+        kind: "bookmark",
+        action: () => {
+          if (onOpenBookmark) onOpenBookmark(bm);
+          else window.open(bm.url, "_blank");
+        },
+      });
     });
 
     projects.forEach((proj) => {
       if (proj.name.toLowerCase().includes(q) || proj.path.toLowerCase().includes(q)) {
+        const currentIde = projectIde[proj.id] ?? proj.ide ?? "Cursor";
         searchResults.push({
           id: `proj-${proj.id}`,
           title: `打开工程：${proj.name}`,
-          subtitle: `${proj.ide} • ${proj.path}`,
+          subtitle: `${currentIde} · 按 Tab 切换打开方式 · ${proj.path}`,
           icon: <FolderGit2 className="w-4 h-4 text-amber-400" />,
-          action: () => onOpenProject(proj),
+          kind: "project",
+          projectId: proj.id,
+          action: () => onOpenProject(proj, currentIde),
         });
       }
     });
 
-    notes.forEach((note) => {
-      if (note.title.toLowerCase().includes(q) || note.content.toLowerCase().includes(q)) {
-        searchResults.push({
-          id: `note-${note.id}`,
-          title: note.title,
-          subtitle: `笔记/片段 • ${note.category}`,
-          icon: <FileCode2 className="w-4 h-4 text-violet-400" />,
-          action: () => onNavigateTab("notes"),
-        });
-      }
+    const noteMatches = remoteFresh
+      ? remoteFresh.notes
+      : notes.filter(
+          (note) =>
+            note.title.toLowerCase().includes(q) || note.content.toLowerCase().includes(q)
+        );
+    noteMatches.forEach((note) => {
+      searchResults.push({
+        id: `note-${note.id}`,
+        title: note.title,
+        subtitle: `笔记/片段 • ${note.category}`,
+        icon: <FileCode2 className="w-4 h-4 text-violet-400" />,
+        kind: "note",
+        action: () => {
+          if (onOpenDetail) onOpenDetail({ kind: "note", item: note });
+          else onNavigateTab("notes");
+        },
+      });
     });
 
     tasks.forEach((t) => {
@@ -180,11 +335,21 @@ export function CommandPalette({
           title: t.title,
           subtitle: `任务 • ${statusLabels[t.status] ?? t.status} • ${priorityLabels[t.priority] ?? t.priority}`,
           icon: <CheckSquare className="w-4 h-4 text-emerald-400" />,
-          action: () => onNavigateTab("kanban"),
+          kind: "task",
+          action: () => {
+            if (onOpenDetail) onOpenDetail({ kind: "task", item: t });
+            else onNavigateTab("kanban");
+          },
         });
       }
     });
   }
+
+  const activate = (item: CommandItem) => {
+    if (item.disabled) return;
+    item.action();
+    onClose();
+  };
 
   const handleKeyNavigation = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
@@ -193,12 +358,23 @@ export function CommandPalette({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setSelectedIndex((prev) => (prev - 1 + searchResults.length) % Math.max(searchResults.length, 1));
+    } else if (e.key === "Tab") {
+      const selected = searchResults[selectedIndex];
+      if (selected?.kind === "project" && selected.projectId != null) {
+        e.preventDefault();
+        const proj = projects.find((p) => p.id === selected.projectId);
+        if (!proj) return;
+        const current = projectIde[proj.id] ?? proj.ide ?? "Cursor";
+        const index = IDE_ORDER.findIndex(
+          (ide) => ide.toLowerCase() === current.toLowerCase()
+        );
+        const next = IDE_ORDER[(index + 1) % IDE_ORDER.length];
+        setProjectIde((prev) => ({ ...prev, [proj.id]: next }));
+      }
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (searchResults[selectedIndex]) {
-        searchResults[selectedIndex].action();
-        onClose();
-      }
+      const selected = searchResults[selectedIndex];
+      if (selected) activate(selected);
     }
   };
 
@@ -233,7 +409,7 @@ export function CommandPalette({
                   setSelectedIndex(0);
                 }}
                 onKeyDown={handleKeyNavigation}
-                placeholder="搜索应用、书签、速记或执行指令……"
+                placeholder="搜索应用、书签、速记，或输入 t / n 执行指令……"
                 className="w-full bg-transparent text-xs text-fg-strong placeholder:text-fg-subtle outline-none"
               />
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted border border-line">
@@ -253,15 +429,15 @@ export function CommandPalette({
                   return (
                     <button
                       key={item.id}
-                      onClick={() => {
-                        item.action();
-                        onClose();
-                      }}
+                      onClick={() => activate(item)}
                       onMouseEnter={() => setSelectedIndex(index)}
+                      disabled={item.disabled}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all ${
-                        isSelected
-                          ? "bg-surface-3 border border-line text-fg-strong"
-                          : "text-fg hover:bg-surface-1 border border-transparent"
+                        item.disabled
+                          ? "opacity-60 cursor-default"
+                          : isSelected
+                            ? "bg-surface-3 border border-line text-fg-strong"
+                            : "text-fg hover:bg-surface-1 border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -278,7 +454,7 @@ export function CommandPalette({
                         </div>
                       </div>
 
-                      {isSelected && (
+                      {isSelected && !item.disabled && (
                         <div className="flex items-center gap-1 text-[10px] bg-surface-3 px-1.5 py-0.5 rounded text-fg-muted shrink-0">
                           <span>回车执行</span>
                           <ArrowRight className="w-2.5 h-2.5" />
@@ -292,13 +468,20 @@ export function CommandPalette({
 
             {/* Footer */}
             <div className="px-4 py-2 border-t border-line-subtle bg-overlay-soft flex items-center justify-between text-[11px] text-fg-subtle">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span>↑↓ 切换</span>
-                <span>回车选择</span>
+                <span className="inline-flex items-center gap-1">
+                  <CornerDownLeft className="w-3 h-3" />
+                  执行
+                </span>
+                <span className="hidden sm:inline">选中项目按 Tab 切 IDE</span>
+                <span className="hidden md:inline text-fg-faint">
+                  t 任务 · n 剪贴板
+                </span>
               </div>
               <span className="flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-blue-400" />
-全局搜索
+                FTS5 全库检索
               </span>
             </div>
           </motion.div>

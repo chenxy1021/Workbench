@@ -9,14 +9,16 @@ import {
   Trash2,
   Search,
   Flame,
+  PanelRight,
 } from "lucide-react";
-import { Bookmark } from "@/types/workbench";
+import { Bookmark, DetailItem } from "@/types/workbench";
 
 interface LauncherViewProps {
   bookmarks: Bookmark[];
   onOpenBookmark: (bm: Bookmark) => void;
   onAddBookmark: (data: { title: string; url: string; category: string }) => void;
   onDeleteBookmark: (id: number) => void;
+  onOpenDetail?: (item: DetailItem) => void;
 }
 
 export function LauncherView({
@@ -24,6 +26,7 @@ export function LauncherView({
   onOpenBookmark,
   onAddBookmark,
   onDeleteBookmark,
+  onOpenDetail,
 }: LauncherViewProps) {
   const [selectedCategory, setSelectedCategory] = useState("全部");
   const [searchQuery, setSearchQuery] = useState("");
@@ -162,13 +165,25 @@ export function LauncherView({
                 {bm.clicks || 0} 次使用
               </span>
 
-              <button
-                onClick={() => onOpenBookmark(bm)}
-                className="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300 active:scale-95 transition-all font-medium"
-              >
-                <span>直达</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
+              <div className="flex items-center gap-3">
+                {onOpenDetail && (
+                  <button
+                    onClick={() => onOpenDetail({ kind: "bookmark", item: bm })}
+                    title="查看详情"
+                    className="inline-flex items-center gap-1 text-[11px] text-fg-subtle hover:text-fg active:scale-95 transition-all"
+                  >
+                    <PanelRight className="w-3 h-3" />
+                    <span>详情</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => onOpenBookmark(bm)}
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300 active:scale-95 transition-all font-medium"
+                >
+                  <span>直达</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           </motion.div>
         ))}

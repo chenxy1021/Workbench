@@ -13,14 +13,17 @@ import {
   Search,
   Code2,
   FileText,
+  PanelRight,
 } from "lucide-react";
-import { Note, NewNoteInput } from "@/types/workbench";
+import { Note, NewNoteInput, DetailItem } from "@/types/workbench";
+import { MarkdownContent } from "@/components/MarkdownContent";
 
 interface NotesViewProps {
   notes: Note[];
   onAddNote: (data: NewNoteInput) => void;
   onUpdateNote: (data: Partial<Note> & { id: number }) => void;
   onDeleteNote: (id: number) => void;
+  onOpenDetail?: (item: DetailItem) => void;
 }
 
 export function NotesView({
@@ -28,6 +31,7 @@ export function NotesView({
   onAddNote,
   onUpdateNote,
   onDeleteNote,
+  onOpenDetail,
 }: NotesViewProps) {
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(
     notes.length > 0 ? notes[0].id : null
@@ -251,6 +255,16 @@ export function NotesView({
                     )}
                   </button>
 
+                  {onOpenDetail && (
+                    <button
+                      onClick={() => onOpenDetail({ kind: "note", item: selectedNote })}
+                      title="打开详情抽屉"
+                      className="p-2 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-95 transition-all"
+                    >
+                      <PanelRight className="w-4 h-4" />
+                    </button>
+                  )}
+
                   <button
                     onClick={() => handleCopy(selectedNote.content)}
                     className="p-2 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-95 transition-all flex items-center gap-1.5 text-xs"
@@ -279,9 +293,13 @@ export function NotesView({
               </div>
 
               <div className="flex-1 p-4 rounded-2xl bg-code border border-line-subtle overflow-y-auto max-h-[420px]">
-                <pre className="font-mono text-xs text-fg whitespace-pre-wrap leading-relaxed select-text">
-                  {selectedNote.content}
-                </pre>
+                {selectedNote.is_snippet === 1 ? (
+                  <pre className="font-mono text-xs text-fg whitespace-pre-wrap leading-relaxed select-text">
+                    <code>{selectedNote.content}</code>
+                  </pre>
+                ) : (
+                  <MarkdownContent content={selectedNote.content} />
+                )}
               </div>
             </div>
           ) : (

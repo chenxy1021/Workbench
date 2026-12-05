@@ -60,10 +60,14 @@ function exitCode(error: unknown): number | undefined {
  * 在指定目录执行 git 子命令。
  * 使用 execFile 而非 shell 拼接，路径中的空格与特殊字符不会被解释。
  */
-async function runGit(cwd: string, args: string[]): Promise<string> {
+async function runGit(
+  cwd: string,
+  args: string[],
+  limits: { timeout?: number; maxBuffer?: number } = {}
+): Promise<string> {
   const { stdout } = await execFileAsync("git", ["-C", cwd, ...args], {
-    timeout: GIT_TIMEOUT_MS,
-    maxBuffer: GIT_MAX_BUFFER,
+    timeout: limits.timeout ?? GIT_TIMEOUT_MS,
+    maxBuffer: limits.maxBuffer ?? GIT_MAX_BUFFER,
     windowsHide: true,
     env: {
       ...process.env,
@@ -168,4 +172,74 @@ export async function inspectGitRepo(rawPath: string): Promise<GitRepoStatus> {
   }
 
   return status;
+}
+
+export interface GitContextSections {
+  branch: string;
+  recentCommits: string;
+  tree: string;
+  diff: string;
+}
+
+const CONTEXT_SECTION_LIMIT = 20000;
+
+function clampSection(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= CONTEXT_SECTION_LIMIT) return trimmed;
+  return `${trimmed.slice(0, CONTEXT_SECTION_LIMIT)}\n…（内容过长，已截断）`;
+}
+
+/** 把 git ls-files 的完整路径汇总成顶层目录结构，避免把上千个文件塞进提示词 */
+function summarizeTree(files: string): string {
+  const tops = new Map<string, number>();
+  for (const file of files.split("\n")) {
+    if (!file) continue;
+    const slash = file.indexOf("/");
+    const top = slash === -1 ? file : `${file.slice(0, slash)}/`;
+    tops.set(top, (tops.get(top) ?? 0) + 1);
+  }
+  return [...tops.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], "zh"))
+    .slice(0, 80)
+    .map(([name, count]) => (count > 1 ? `${name} (${count} 个文件)` : name))
+    .join("\n");
+}
+
+/**
+ * 收集给 AI 用的工程上下文：分支、最近提交、顶层目录结构、暂存 / 未提交 diff。
+ * 全部走 execFile，路径只作为参数，不经过 shell；输出有大小与超时上限。
+ */
+export async function collectGitContext(rawPath: string): Promise<GitContextSections | null> {
+  const targetPath = expandHomePath(rawPath);
+  const limits = { timeout: 8000, maxBuffer: GIT_MAX_BUFFER };
+
+  let topLevel: string;
+  try {
+    topLevel = await runGit(targetPath, ["rev-parse", "--show-toplevel"], limits);
+  } catch {
+    return null;
+  }
+  if (!topLevel) return null;
+
+  const branch = await runGit(topLevel, ["rev-parse", "--abbrev-ref", "HEAD"], limits).catch(
+    () => ""
+  );
+  const recentCommits = await runGit(
+    topLevel,
+    ["log", "-5", "--pretty=format:%h %s (%ad)", "--date=short"],
+    limits
+  ).catch(() => "");
+  const files = await runGit(topLevel, ["ls-files"], limits).catch(() => "");
+
+  let diff = await runGit(topLevel, ["diff", "--staged"], limits).catch(() => "");
+  if (!diff.trim()) {
+    diff = await runGit(topLevel, ["diff"], limits).catch(() => "");
+  }
+
+  return {
+    branch: branch.trim(),
+    recentCommits: clampSection(recentCommits),
+    tree: clampSection(summarizeTree(files)),
+    diff: clampSection(diff),
+  };
 }

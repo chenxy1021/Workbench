@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   FolderGit2,
@@ -17,6 +17,11 @@ import {
   Trash2,
   FolderOpen,
   Code,
+  PanelRight,
+  PackageOpen,
+  Download,
+  Upload,
+  Database,
 } from "lucide-react";
 import {
   Project,
@@ -25,7 +30,10 @@ import {
   GitRepoStatus,
   NewProjectInput,
   NewPromptInput,
+  DetailItem,
 } from "@/types/workbench";
+
+type NotifyType = "success" | "error" | "info";
 
 interface WorkspaceViewProps {
   projects: Project[];
@@ -39,6 +47,19 @@ interface WorkspaceViewProps {
   onAddPrompt: (data: NewPromptInput) => void;
   onDeletePrompt: (id: number) => void;
   onRefreshGit: (id: number) => void;
+  onOpenDetail?: (item: DetailItem) => void;
+  onPackContext?: (project: Project) => void;
+  onRefreshAll?: () => void | Promise<void>;
+  onNotify?: (text: string, type?: NotifyType) => void;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function ProjectGitRow({
@@ -136,11 +157,18 @@ export function WorkspaceView({
   onAddPrompt,
   onDeletePrompt,
   onRefreshGit,
+  onOpenDetail,
+  onPackContext,
+  onRefreshAll,
+  onNotify,
 }: WorkspaceViewProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"projects" | "prompts">("projects");
+  const [activeSubTab, setActiveSubTab] = useState<"projects" | "prompts" | "data">("projects");
   const [isAddProjectOpen, setIsAddProjectOpen] = useState(false);
   const [isAddPromptOpen, setIsAddPromptOpen] = useState(false);
   const [copiedPromptId, setCopiedPromptId] = useState<number | null>(null);
+  const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const notify = (text: string, type: NotifyType = "success") => onNotify?.(text, type);
 
   const [projName, setProjName] = useState("");
   const [projPath, setProjPath] = useState("");
@@ -194,6 +222,71 @@ export function WorkspaceView({
     setTimeout(() => setCopiedPromptId(null), 2000);
   };
 
+  const exportJson = async () => {
+    try {
+      const res = await fetch("/api/data/export");
+      const json = await res.json();
+      if (!json.success) {
+        notify(json.error || "导出失败", "error");
+        return;
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(
+        new Blob([JSON.stringify(json.data, null, 2)], { type: "application/json" }),
+        `workbench-${stamp}.json`
+      );
+      notify("已导出 JSON 备份");
+    } catch {
+      notify("导出失败", "error");
+    }
+  };
+
+  const exportMarkdown = async () => {
+    try {
+      const res = await fetch("/api/data/export?format=markdown");
+      if (!res.ok) throw new Error(String(res.status));
+      const text = await res.text();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(new Blob([text], { type: "text/markdown" }), `workbench-${stamp}.md`);
+      notify("已导出 Markdown 文档");
+    } catch {
+      notify("导出失败", "error");
+    }
+  };
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { data?: unknown };
+      const res = await fetch("/api/data/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: importMode, data: parsed.data ?? parsed }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        notify(json.error || "导入失败", "error");
+        return;
+      }
+      const counts = json.data;
+      notify(
+        `导入完成：书签 ${counts.bookmarks} · 任务 ${counts.tasks} · 笔记 ${counts.notes} · 工程 ${counts.projects} · 提示词 ${counts.prompts}`
+      );
+      await onRefreshAll?.();
+    } catch {
+      notify("导入失败：文件不是有效的 JSON", "error");
+    }
+  };
+
+  const chooseImport = (mode: "merge" | "replace") => {
+    setImportMode(mode);
+    // 等 React 把 mode 写进 state 后再触发文件选择
+    requestAnimationFrame(() => fileInputRef.current?.click());
+  };
+
   return (
     <div className="space-y-6 pb-24">
       {/* Header */}
@@ -209,7 +302,7 @@ export function WorkspaceView({
         </div>
 
         <div className="flex items-center gap-2">
-          {activeSubTab === "projects" ? (
+          {activeSubTab === "projects" && (
             <button
               onClick={() => setIsAddProjectOpen(true)}
               className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20 flex items-center gap-1.5"
@@ -217,7 +310,8 @@ export function WorkspaceView({
               <Plus className="w-3.5 h-3.5" />
               <span>添加工程</span>
             </button>
-          ) : (
+          )}
+          {activeSubTab === "prompts" && (
             <button
               onClick={() => setIsAddPromptOpen(true)}
               className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20 flex items-center gap-1.5"
@@ -253,6 +347,18 @@ export function WorkspaceView({
         >
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>AI 提示词模板库 ({prompts.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab("data")}
+          className={`px-4 py-2 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-2 ${
+            activeSubTab === "data"
+              ? "bg-surface-3 text-fg-strong border border-line-strong shadow-sm"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
+          }`}
+        >
+          <Database className="w-4 h-4 text-emerald-400" />
+          <span>数据备份与导入</span>
         </button>
       </div>
 
@@ -339,6 +445,27 @@ export function WorkspaceView({
                   <span>终端</span>
                 </button>
 
+                {onPackContext && (
+                  <button
+                    onClick={() => onPackContext(proj)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5"
+                    title="抓取分支 / 提交 / 目录 / diff，套入提示词并复制"
+                  >
+                    <PackageOpen className="w-3 h-3" />
+                    <span>打包上下文</span>
+                  </button>
+                )}
+
+                {onOpenDetail && (
+                  <button
+                    onClick={() => onOpenDetail({ kind: "project", item: proj })}
+                    className="p-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
+                    title="查看详情"
+                  >
+                    <PanelRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
                 <button
                   onClick={() => onOpenProject(proj, "Finder")}
                   className="p-1.5 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong active:scale-90 transition-all ml-auto"
@@ -350,7 +477,7 @@ export function WorkspaceView({
             </motion.div>
           ))}
         </div>
-      ) : (
+      ) : activeSubTab === "prompts" ? (
         /* AI Prompts Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {prompts.map((p) => (
@@ -406,6 +533,60 @@ export function WorkspaceView({
               </div>
             </motion.div>
           ))}
+        </div>
+      ) : (
+        /* Data backup / import panel */
+        <div className="glass-card rounded-3xl p-6 space-y-5 max-w-3xl">
+          <div>
+            <h3 className="text-sm font-semibold text-fg-strong">数据备份与迁移</h3>
+            <p className="text-xs text-fg-muted mt-1 leading-relaxed">
+              所有数据保存在本地 SQLite（`data/workbench.sqlite`）。可以导出成 JSON 做完整备份，或导出
+              Markdown 便于阅读；导入时选择「合并」追加数据，「覆盖」会先清空现有数据。
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={exportJson}
+              className="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              导出 JSON
+            </button>
+            <button
+              onClick={exportMarkdown}
+              className="px-3.5 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 text-fg border border-line-subtle text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              导出 Markdown
+            </button>
+            <button
+              onClick={() => chooseImport("merge")}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              导入 JSON（合并）
+            </button>
+            <button
+              onClick={() => chooseImport("replace")}
+              className="px-3.5 py-2 rounded-xl bg-surface-1 hover:bg-red-500/15 text-fg-muted hover:text-red-300 border border-line-subtle text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              导入 JSON（覆盖）
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+          </div>
+
+          <div className="rounded-2xl bg-surface-1 border border-line-subtle p-4 text-[11px] text-fg-subtle leading-relaxed">
+            提示：覆盖导入会清空当前的书签、任务、笔记、本地工程与提示词，再写入文件内容。导入前建议先导出一份
+            JSON 备份。
+          </div>
         </div>
       )}
 

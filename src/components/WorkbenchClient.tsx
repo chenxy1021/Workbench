@@ -12,13 +12,15 @@ import { KanbanView } from "@/components/views/KanbanView";
 import { NotesView } from "@/components/views/NotesView";
 import { WorkspaceView } from "@/components/views/WorkspaceView";
 import { ToastContainer } from "@/components/Toast";
+import { ItemDetailDrawer } from "@/components/ItemDetailDrawer";
 import { useWorkbench } from "@/lib/useWorkbench";
-import { WorkbenchInitialData } from "@/types/workbench";
+import { DetailItem, WorkbenchInitialData } from "@/types/workbench";
 
 export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitialData }) {
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [commandSession, setCommandSession] = useState(0);
+  const [detail, setDetail] = useState<DetailItem | null>(null);
 
   const {
     bookmarks,
@@ -47,6 +49,9 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
     deleteProject,
     addPrompt,
     deletePrompt,
+    showToast,
+    copyText,
+    packProjectContext,
   } = useWorkbench(initialData);
 
   const pendingTaskCount = tasks.filter((t) => t.status !== "done").length;
@@ -88,6 +93,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 }
                 onOpenProject={openProject}
                 onNavigateTab={setActiveTab}
+                onOpenDetail={setDetail}
               />
             </motion.div>
           )}
@@ -105,6 +111,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 onOpenBookmark={openBookmark}
                 onAddBookmark={addBookmark}
                 onDeleteBookmark={deleteBookmark}
+                onOpenDetail={setDetail}
               />
             </motion.div>
           )}
@@ -122,6 +129,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 onAddTask={addTask}
                 onUpdateTask={updateTask}
                 onDeleteTask={deleteTask}
+                onOpenDetail={setDetail}
               />
             </motion.div>
           )}
@@ -139,6 +147,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 onAddNote={addNote}
                 onUpdateNote={updateNote}
                 onDeleteNote={deleteNote}
+                onOpenDetail={setDetail}
               />
             </motion.div>
           )}
@@ -163,6 +172,10 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 onAddPrompt={addPrompt}
                 onDeletePrompt={deletePrompt}
                 onRefreshGit={refreshProjectGit}
+                onOpenDetail={setDetail}
+                onPackContext={packProjectContext}
+                onRefreshAll={fetchAll}
+                onNotify={showToast}
               />
             </motion.div>
           )}
@@ -190,6 +203,25 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
         notes={notes}
         projects={projects}
         onOpenProject={openProject}
+        onOpenBookmark={openBookmark}
+        onAddTask={addTask}
+        onAddNote={addNote}
+        onOpenDetail={setDetail}
+        onNotify={showToast}
+      />
+
+      <ItemDetailDrawer
+        detail={detail}
+        onClose={() => setDetail(null)}
+        onUpdateTask={updateTask}
+        onUpdateNote={updateNote}
+        onDeleteTask={deleteTask}
+        onDeleteNote={deleteNote}
+        onDeleteBookmark={deleteBookmark}
+        onDeleteProject={deleteProject}
+        onOpenBookmark={openBookmark}
+        onOpenProject={openProject}
+        onCopy={copyText}
       />
     </div>
   );

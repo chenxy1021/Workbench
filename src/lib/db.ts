@@ -95,17 +95,24 @@ export const dbService = {
     },
     update(id: number, data: Partial<Task>): Task | undefined {
       const db = getDb();
-      db.prepare(`
-        UPDATE tasks SET
-          title = COALESCE(?, title),
-          description = COALESCE(?, description),
-          status = COALESCE(?, status),
-          priority = COALESCE(?, priority),
-          tags = COALESCE(?, tags),
-          due_date = COALESCE(?, due_date),
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(data.title, data.description, data.status, data.priority, data.tags, data.due_date, id);
+      // 只更新显式传入的字段：COALESCE 写法会把 null 当成「保持原值」，
+      // 导致「清除截止日期」静默失败。
+      const fields: Array<keyof Task> = [
+        "title",
+        "description",
+        "status",
+        "priority",
+        "tags",
+        "due_date",
+      ];
+      const entries = fields.filter((field) => data[field] !== undefined);
+      if (entries.length > 0) {
+        const assignments = entries.map((field) => `${field} = ?`).join(", ");
+        const values = entries.map((field) => data[field]);
+        db.prepare(
+          `UPDATE tasks SET ${assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+        ).run(...values, id);
+      }
       return db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as Task;
     },
     delete(id: number) {
@@ -173,6 +180,69 @@ export const dbService = {
     },
     delete(id: number) {
       getDb().prepare("DELETE FROM ai_prompts WHERE id = ?").run(id);
+    },
+  },
+
+  settings: {
+    getAll(): Record<string, string> {
+      const rows = getDb().prepare("SELECT key, value FROM settings").all() as {
+        key: string;
+        value: string;
+      }[];
+      return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+    },
+    set(key: string, value: string) {
+      getDb()
+        .prepare(
+          `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`
+        )
+        .run(key, value);
+    },
+  },
+
+  search: {
+    /** 全文检索：>=3 字符走 FTS5 trigram，短词回退 LIKE（trigram 索引无法匹配 1-2 字） */
+    query(raw: string): { notes: Note[]; bookmarks: Bookmark[] } {
+      const q = raw.trim();
+      if (!q) return { notes: [], bookmarks: [] };
+      const db = getDb();
+
+      if (q.length >= 3) {
+        const match = `"${q.replace(/"/g, '""')}"`;
+        return {
+          notes: db
+            .prepare(
+              `SELECT n.* FROM notes_fts f JOIN notes n ON n.id = f.rowid
+               WHERE notes_fts MATCH ? LIMIT 20`
+            )
+            .all(match) as Note[],
+          bookmarks: db
+            .prepare(
+              `SELECT b.* FROM bookmarks_fts f JOIN bookmarks b ON b.id = f.rowid
+               WHERE bookmarks_fts MATCH ? LIMIT 20`
+            )
+            .all(match) as Bookmark[],
+        };
+      }
+
+      const like = `%${q.replace(/[%_]/g, (ch) => `\\${ch}`)}%`;
+      return {
+        notes: db
+          .prepare(
+            `SELECT * FROM notes
+             WHERE title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\'
+             LIMIT 20`
+          )
+          .all(like, like, like) as Note[],
+        bookmarks: db
+          .prepare(
+            `SELECT * FROM bookmarks
+             WHERE title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\'
+             LIMIT 20`
+          )
+          .all(like, like, like) as Bookmark[],
+      };
     },
   },
 };
@@ -248,6 +318,62 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
       CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON tasks(updated_at);
       CREATE INDEX IF NOT EXISTS idx_bookmarks_category ON bookmarks(category);
       CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes(updated_at);
+    `);
+  },
+  // v2: 书签 / 笔记的 FTS5 全文检索（外部内容表 + 同步触发器）
+  (db) => {
+    db.exec(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
+        title, content, category,
+        content='notes', content_rowid='id', tokenize='trigram'
+      );
+      CREATE VIRTUAL TABLE IF NOT EXISTS bookmarks_fts USING fts5(
+        title, url, category,
+        content='bookmarks', content_rowid='id', tokenize='trigram'
+      );
+
+      CREATE TRIGGER IF NOT EXISTS notes_fts_ai AFTER INSERT ON notes BEGIN
+        INSERT INTO notes_fts(rowid, title, content, category)
+        VALUES (new.id, new.title, new.content, new.category);
+      END;
+      CREATE TRIGGER IF NOT EXISTS notes_fts_ad AFTER DELETE ON notes BEGIN
+        INSERT INTO notes_fts(notes_fts, rowid, title, content, category)
+        VALUES ('delete', old.id, old.title, old.content, old.category);
+      END;
+      CREATE TRIGGER IF NOT EXISTS notes_fts_au AFTER UPDATE ON notes BEGIN
+        INSERT INTO notes_fts(notes_fts, rowid, title, content, category)
+        VALUES ('delete', old.id, old.title, old.content, old.category);
+        INSERT INTO notes_fts(rowid, title, content, category)
+        VALUES (new.id, new.title, new.content, new.category);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS bookmarks_fts_ai AFTER INSERT ON bookmarks BEGIN
+        INSERT INTO bookmarks_fts(rowid, title, url, category)
+        VALUES (new.id, new.title, new.url, new.category);
+      END;
+      CREATE TRIGGER IF NOT EXISTS bookmarks_fts_ad AFTER DELETE ON bookmarks BEGIN
+        INSERT INTO bookmarks_fts(bookmarks_fts, rowid, title, url, category)
+        VALUES ('delete', old.id, old.title, old.url, old.category);
+      END;
+      CREATE TRIGGER IF NOT EXISTS bookmarks_fts_au AFTER UPDATE ON bookmarks BEGIN
+        INSERT INTO bookmarks_fts(bookmarks_fts, rowid, title, url, category)
+        VALUES ('delete', old.id, old.title, old.url, old.category);
+        INSERT INTO bookmarks_fts(rowid, title, url, category)
+        VALUES (new.id, new.title, new.url, new.category);
+      END;
+
+      INSERT INTO notes_fts(notes_fts) VALUES ('rebuild');
+      INSERT INTO bookmarks_fts(bookmarks_fts) VALUES ('rebuild');
+    `);
+  },
+  // v3: 键值设置表（仪表盘布局等界面偏好）
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
     `);
   },
 ];

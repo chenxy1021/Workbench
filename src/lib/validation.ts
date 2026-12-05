@@ -100,6 +100,70 @@ export const systemOpenSchema = z.object({
   app: z.string().optional(),
 });
 
+export const settingPutSchema = z.object({
+  key: z
+    .string({ error: "缺少设置项" })
+    .trim()
+    .min(1, "缺少设置项")
+    .max(80, "设置项名称过长")
+    .regex(/^[a-z0-9-]+$/, "设置项名称不合法"),
+  value: z.string({ error: "缺少设置内容" }).max(20000, "设置内容过长"),
+});
+
+// 导入数据沿用导出格式：id / 时间戳会被忽略，其余字段做白名单与类型校验
+const importBookmarkSchema = z.object({
+  title: requiredString("书签标题不能为空"),
+  url: requiredString("书签网址不能为空"),
+  icon: z.string().optional(),
+  category: z.string().optional(),
+  sort_order: z.number().optional(),
+  clicks: z.number().optional(),
+});
+
+const importTaskSchema = z.object({
+  title: requiredString("任务标题不能为空"),
+  description: z.string().optional(),
+  status: z.enum(TASK_STATUSES, "任务状态不合法").optional(),
+  priority: z.enum(TASK_PRIORITIES, "优先级不合法").optional(),
+  tags: z.string().optional(),
+  due_date: z.string().nullable().optional(),
+});
+
+const importNoteSchema = z.object({
+  title: requiredString("笔记标题不能为空"),
+  content: z.string().optional(),
+  category: z.string().optional(),
+  is_snippet: flagSchema.optional(),
+  language: z.string().optional(),
+  is_pinned: flagSchema.optional(),
+});
+
+const importProjectSchema = z.object({
+  name: requiredString("项目名称不能为空"),
+  path: requiredString("项目路径不能为空"),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  ide: z.string().optional(),
+});
+
+const importPromptSchema = z.object({
+  title: requiredString("提示词标题不能为空"),
+  prompt: requiredString("提示词内容不能为空"),
+  category: z.string().optional(),
+  tags: z.string().optional(),
+});
+
+export const importSchema = z.object({
+  mode: z.enum(["merge", "replace"], "导入模式不合法").default("merge"),
+  data: z.object({
+    bookmarks: z.array(importBookmarkSchema).max(5000).optional(),
+    tasks: z.array(importTaskSchema).max(5000).optional(),
+    notes: z.array(importNoteSchema).max(5000).optional(),
+    projects: z.array(importProjectSchema).max(1000).optional(),
+    prompts: z.array(importPromptSchema).max(1000).optional(),
+  }),
+});
+
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** 校验请求体；失败时只返回第一条错误信息 */
