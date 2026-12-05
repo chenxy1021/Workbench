@@ -31,7 +31,8 @@ interface WorkspaceViewProps {
   projects: Project[];
   prompts: AIPrompt[];
   projectGit: ProjectGitStatus[];
-  gitRefreshingId: number | null;
+  projectGitError: string | null;
+  gitRefreshingIds: ReadonlySet<number>;
   onOpenProject: (proj: Project, app?: string) => void;
   onAddProject: (data: NewProjectInput) => void;
   onDeleteProject: (id: number) => void;
@@ -42,17 +43,25 @@ interface WorkspaceViewProps {
 
 function ProjectGitRow({
   status,
+  error,
   loading,
   onRefresh,
 }: {
   status?: GitRepoStatus;
+  error: string | null;
   loading: boolean;
   onRefresh: () => void;
 }) {
   let body: React.ReactNode;
 
   if (!status) {
-    body = <span className="text-fg-subtle">正在检测 Git 状态…</span>;
+    body = error ? (
+      <span className="text-red-400/80" title={error}>
+        Git 状态读取失败
+      </span>
+    ) : (
+      <span className="text-fg-subtle">正在检测 Git 状态…</span>
+    );
   } else if (!status.isRepo) {
     const label =
       status.reason === "not-repo"
@@ -119,7 +128,8 @@ export function WorkspaceView({
   projects,
   prompts,
   projectGit,
-  gitRefreshingId,
+  projectGitError,
+  gitRefreshingIds,
   onOpenProject,
   onAddProject,
   onDeleteProject,
@@ -296,7 +306,8 @@ export function WorkspaceView({
                 {proj.exists !== false && (
                   <ProjectGitRow
                     status={projectGit.find((item) => item.projectId === proj.id)?.status}
-                    loading={gitRefreshingId === proj.id}
+                    error={projectGitError}
+                    loading={gitRefreshingIds.has(proj.id)}
                     onRefresh={() => onRefreshGit(proj.id)}
                   />
                 )}

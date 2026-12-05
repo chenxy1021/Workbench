@@ -31,7 +31,10 @@ export function useWorkbench() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [prompts, setPrompts] = useState<AIPrompt[]>([]);
   const [projectGit, setProjectGit] = useState<ProjectGitStatus[]>([]);
-  const [gitRefreshingId, setGitRefreshingId] = useState<number | null>(null);
+  const [projectGitError, setProjectGitError] = useState<string | null>(null);
+  const [gitRefreshingIds, setGitRefreshingIds] = useState<ReadonlySet<number>>(
+    () => new Set()
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -53,43 +56,63 @@ export function useWorkbench() {
     }
   }, []);
 
-  const loadAll = useCallback(async () => {
+  const loadProjectGit = useCallback(async () => {
     try {
-      const [bmRes, taskRes, noteRes, projRes, promptRes, gitRes] = await Promise.all([
-        fetch("/api/bookmarks"),
-        fetch("/api/tasks"),
-        fetch("/api/notes"),
-        fetch("/api/projects"),
-        fetch("/api/prompts"),
-        fetch("/api/projects/git"),
-      ]);
-      const [bmJson, taskJson, noteJson, projJson, promptJson, gitJson] = (await Promise.all([
-        bmRes.json(),
-        taskRes.json(),
-        noteRes.json(),
-        projRes.json(),
-        promptRes.json(),
-        gitRes.json(),
-      ])) as [
-        ApiResponse<Bookmark[]>,
-        ApiResponse<Task[]>,
-        ApiResponse<Note[]>,
-        ApiResponse<Project[]>,
-        ApiResponse<AIPrompt[]>,
-        ApiResponse<ProjectGitStatus[]>,
-      ];
-
-      if (bmJson.success) setBookmarks(bmJson.data ?? []);
-      if (taskJson.success) setTasks(taskJson.data ?? []);
-      if (noteJson.success) setNotes(noteJson.data ?? []);
-      if (projJson.success) setProjects(projJson.data ?? []);
-      if (promptJson.success) setPrompts(promptJson.data ?? []);
-      if (gitJson.success) setProjectGit(gitJson.data ?? []);
-      await fetchStats();
+      const res = await fetch("/api/projects/git");
+      if (!res.ok) throw new Error(`Git 状态接口返回 ${res.status}`);
+      const json: ApiResponse<ProjectGitStatus[]> = await res.json();
+      if (!json.success) {
+        setProjectGitError(json.error || "Git 状态读取失败");
+        return;
+      }
+      setProjectGit(json.data ?? []);
+      setProjectGitError(null);
     } catch (error) {
-      showToast(messageOf(error, "加载工作台数据失败"), "error");
+      // 单独兜底：git 探测失败不能影响书签 / 任务 / 笔记等主数据
+      setProjectGitError(messageOf(error, "Git 状态读取失败"));
     }
-  }, [fetchStats, showToast]);
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    const mainData = (async () => {
+      try {
+        const [bmRes, taskRes, noteRes, projRes, promptRes] = await Promise.all([
+          fetch("/api/bookmarks"),
+          fetch("/api/tasks"),
+          fetch("/api/notes"),
+          fetch("/api/projects"),
+          fetch("/api/prompts"),
+        ]);
+        const [bmJson, taskJson, noteJson, projJson, promptJson] = (await Promise.all([
+          bmRes.json(),
+          taskRes.json(),
+          noteRes.json(),
+          projRes.json(),
+          promptRes.json(),
+        ])) as [
+          ApiResponse<Bookmark[]>,
+          ApiResponse<Task[]>,
+          ApiResponse<Note[]>,
+          ApiResponse<Project[]>,
+          ApiResponse<AIPrompt[]>,
+        ];
+
+        if (bmJson.success) setBookmarks(bmJson.data ?? []);
+        if (taskJson.success) setTasks(taskJson.data ?? []);
+        if (noteJson.success) setNotes(noteJson.data ?? []);
+        if (projJson.success) setProjects(projJson.data ?? []);
+        if (promptJson.success) setPrompts(promptJson.data ?? []);
+        await fetchStats();
+      } catch (error) {
+        showToast(messageOf(error, "加载工作台数据失败"), "error");
+      }
+    })();
+
+    // Git 探测单独发送：最慢的 git status 不再挡住首屏渲染
+    const gitData = loadProjectGit();
+
+    await Promise.all([mainData, gitData]);
+  }, [fetchStats, loadProjectGit, showToast]);
 
   const fetchAll = useCallback(async () => {
     setIsRefreshing(true);
@@ -112,8 +135,18 @@ export function useWorkbench() {
     };
   }, [loadAll, fetchStats]);
 
+  const markGitRefreshing = useCallback((id: number, busy: boolean) => {
+    setGitRefreshingIds((prev) => {
+      if (prev.has(id) === busy) return prev;
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const refreshProjectGit = useCallback(async (id: number) => {
-    setGitRefreshingId(id);
+    markGitRefreshing(id, true);
     try {
       const res = await fetch(`/api/projects/git?id=${id}`);
       const json: ApiResponse<ProjectGitStatus[]> = await res.json();
@@ -126,9 +159,9 @@ export function useWorkbench() {
     } catch (error) {
       showToast(messageOf(error, "刷新 Git 状态失败"), "error");
     } finally {
-      setGitRefreshingId(null);
+      markGitRefreshing(id, false);
     }
-  }, [showToast]);
+  }, [markGitRefreshing, showToast]);
 
   // Bookmark Operations
   const openBookmark = useCallback(async (bm: Bookmark) => {
@@ -367,7 +400,8 @@ export function useWorkbench() {
     projects,
     prompts,
     projectGit,
-    gitRefreshingId,
+    projectGitError,
+    gitRefreshingIds,
     isRefreshing,
     toasts,
     fetchAll,

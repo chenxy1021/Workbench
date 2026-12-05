@@ -27,7 +27,8 @@ export default function Home() {
     projects,
     prompts,
     projectGit,
-    gitRefreshingId,
+    projectGitError,
+    gitRefreshingIds,
     isRefreshing,
     toasts,
     fetchAll,
@@ -160,7 +161,8 @@ export default function Home() {
                 projects={projects}
                 prompts={prompts}
                 projectGit={projectGit}
-                gitRefreshingId={gitRefreshingId}
+                projectGitError={projectGitError}
+                gitRefreshingIds={gitRefreshingIds}
                 onOpenProject={openProject}
                 onAddProject={addProject}
                 onDeleteProject={deleteProject}

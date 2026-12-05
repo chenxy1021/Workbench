@@ -15,8 +15,10 @@ export async function GET(req: Request) {
 
     let targets = projects;
     if (idParam !== null) {
+      // 只接受纯十进制数字，避免 Number() 把 0x10 / 1e3 / " 5 " 也当成合法 id
+      if (!/^\d+$/.test(idParam)) return apiError("无效的项目 ID", 400);
       const id = Number(idParam);
-      if (!Number.isInteger(id) || id <= 0) return apiError("无效的项目 ID", 400);
+      if (!Number.isSafeInteger(id) || id <= 0) return apiError("无效的项目 ID", 400);
       targets = projects.filter((project) => project.id === id);
       if (targets.length === 0) return apiError("项目不存在", 404);
     }

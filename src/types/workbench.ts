@@ -62,7 +62,7 @@ export interface GitRepoStatus {
   detached?: boolean;
   /** 分离 HEAD 时的短 commit SHA */
   head?: string;
-  /** 未提交变更条目数（已修改、已暂存与未跟踪文件） */
+  /** 未提交变更条目数：每个已修改/已暂存/冲突文件各计一条，未跟踪目录按目录整体计一条 */
   dirtyCount?: number;
   ahead?: number;
   behind?: number;

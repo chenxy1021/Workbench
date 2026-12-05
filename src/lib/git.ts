@@ -37,6 +37,25 @@ function errorMessage(error: unknown): string {
   return "未知错误";
 }
 
+/** 取子进程 stderr 的第一行原文，用于把 git 的真实原因透给用户 */
+function firstStderrLine(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const stderr = (error as { stderr?: unknown }).stderr;
+  if (typeof stderr !== "string") return undefined;
+  const line = stderr
+    .split("\n")
+    .map((item) => item.trim())
+    .find((item) => item.length > 0);
+  return line || undefined;
+}
+
+/** execFile 因非零退出码失败时，error.code 是数字退出码 */
+function exitCode(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "number" ? code : undefined;
+}
+
 /**
  * 在指定目录执行 git 子命令。
  * 使用 execFile 而非 shell 拼接，路径中的空格与特殊字符不会被解释。
@@ -50,6 +69,8 @@ async function runGit(cwd: string, args: string[]): Promise<string> {
       ...process.env,
       GIT_OPTIONAL_LOCKS: "0",
       GIT_TERMINAL_PROMPT: "0",
+      // 固定 C locale，让 stderr 文案可稳定判定（避免各语言环境下的本地化文案）
+      LC_ALL: "C",
     },
   });
   return String(stdout).trim();
@@ -65,8 +86,12 @@ export async function inspectGitRepo(rawPath: string): Promise<GitRepoStatus> {
   let stat: fs.Stats;
   try {
     stat = await fs.promises.stat(targetPath);
-  } catch {
-    return { isRepo: false, reason: "missing" };
+  } catch (error) {
+    // 只有 ENOENT 才算真的不存在；权限、符号链接环等应透出原因
+    if (errorCode(error) === "ENOENT") {
+      return { isRepo: false, reason: "missing" };
+    }
+    return { isRepo: false, reason: "error", error: errorMessage(error) };
   }
   if (!stat.isDirectory()) {
     return { isRepo: false, reason: "not-directory" };
@@ -80,7 +105,17 @@ export async function inspectGitRepo(rawPath: string): Promise<GitRepoStatus> {
     if (errorCode(error) === "ENOENT") {
       return { isRepo: false, reason: "error", error: "未找到 git 命令" };
     }
-    return { isRepo: false, reason: "not-repo" };
+    // exit 128 + 「not a git repository」才是真的非仓库；
+    // dubious ownership、权限不足等属于环境问题，保留 git 原文
+    const detail = firstStderrLine(error);
+    if (
+      exitCode(error) === 128 &&
+      detail &&
+      /not a git repository|不是 *git *仓库/i.test(detail)
+    ) {
+      return { isRepo: false, reason: "not-repo" };
+    }
+    return { isRepo: false, reason: "error", error: detail || errorMessage(error) };
   }
 
   if (!topLevel) return { isRepo: false, reason: "not-repo" };
@@ -122,7 +157,8 @@ export async function inspectGitRepo(rawPath: string): Promise<GitRepoStatus> {
         continue;
       }
 
-      // 其余每一行都是一条未提交变更（修改 / 暂存 / 冲突 / 未跟踪）
+      // 其余每一行都是一条未提交变更（修改 / 暂存 / 冲突 / 未跟踪）。
+      // --untracked-files=normal 下整个未跟踪目录只算 1 条，不是按目录内文件数。
       dirtyCount += 1;
     }
     status.dirtyCount = dirtyCount;
