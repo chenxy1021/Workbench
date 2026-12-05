@@ -183,6 +183,7 @@ export default function Home() {
       <CommandPalette
         key={commandSession}
         isOpen={isCommandOpen}
+        onOpen={openCommand}
         onClose={() => setIsCommandOpen(false)}
         onNavigateTab={(tab) => {
           setActiveTab(tab);

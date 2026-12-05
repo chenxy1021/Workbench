@@ -30,6 +30,7 @@ const priorityLabels: Record<string, string> = {
 
 interface CommandPaletteProps {
   isOpen: boolean;
+  onOpen: () => void;
   onClose: () => void;
   onNavigateTab: (tab: NavTab) => void;
   bookmarks: Bookmark[];
@@ -49,6 +50,7 @@ interface CommandItem {
 
 export function CommandPalette({
   isOpen,
+  onOpen,
   onClose,
   onNavigateTab,
   bookmarks,
@@ -74,7 +76,7 @@ export function CommandPalette({
         if (isOpen) {
           onClose();
         } else {
-          setSelectedIndex(0);
+          onOpen();
         }
       } else if (e.key === "Escape" && isOpen) {
         e.preventDefault();
@@ -83,7 +85,7 @@ export function CommandPalette({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onOpen, onClose]);
 
   const defaultActions: CommandItem[] = [
     {
