@@ -176,7 +176,7 @@ export function GoalsView({
               <div className="h-2 rounded-full bg-surface-2 overflow-hidden">
                 {hasValue ? (
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-400"
+                    className="h-full rounded-full bg-blue-500"
                     style={{ width: `${percent}%` }}
                   />
                 ) : (

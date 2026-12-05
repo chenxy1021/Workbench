@@ -1021,7 +1021,7 @@ export function DashboardView({
                   <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        hasValue ? "bg-gradient-to-r from-violet-500 to-blue-400" : "bg-surface-3"
+                        hasValue ? "bg-blue-500" : "bg-surface-3"
                       }`}
                       style={{ width: `${percent}%` }}
                     />
