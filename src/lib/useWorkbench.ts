@@ -16,14 +16,16 @@ import { useProjects } from "./hooks/useProjects";
  * 系统指标轮询已经拆到 useSystemStats（由顶栏 / 仪表盘各自订阅），
  * 业务实体也按领域拆成独立 hooks；这里只负责拼装与「全部刷新」。
  */
-export function useWorkbench(initialData: WorkbenchInitialData) {
+export function useWorkbench(initialData: WorkbenchInitialData | null) {
   const { toasts, showToast } = useToast();
-  const bookmarksApi = useBookmarks(initialData.bookmarks, showToast);
-  const tasksApi = useTasks(initialData.tasks, showToast);
-  const notesApi = useNotes(initialData.notes, showToast);
-  const projectsApi = useProjects(initialData.projects, showToast);
-  const promptsApi = usePrompts(initialData.prompts, showToast);
+  const bookmarksApi = useBookmarks(initialData?.bookmarks ?? [], showToast);
+  const tasksApi = useTasks(initialData?.tasks ?? [], showToast);
+  const notesApi = useNotes(initialData?.notes ?? [], showToast);
+  const projectsApi = useProjects(initialData?.projects ?? [], showToast);
+  const promptsApi = usePrompts(initialData?.prompts ?? [], showToast);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // 纯静态导出（Tauri）没有服务端直出，bootstrap 完成前用于避免闪一下空状态
+  const [isBootstrapping, setIsBootstrapping] = useState(initialData === null);
   const { reload: reloadBookmarks, replace: replaceBookmarks } = bookmarksApi;
   const { reload: reloadTasks, replace: replaceTasks } = tasksApi;
   const { reload: reloadNotes, replace: replaceNotes } = notesApi;
@@ -32,18 +34,14 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
   const { prompts } = promptsApi;
 
   /**
-   * 首屏数据兜底：Web 端由 SSR 注入 initialData；
-   * Tauri 纯静态包没有服务端，initialData 为空时由客户端向适配器要全量数据。
+   * 首屏数据兜底：Web 端由服务端直出 initialData 对象；
+   * Tauri 纯静态包没有服务端，入口传 null，挂载后由客户端向适配器要全量数据。
+   * 用 null 而非“数组全空”判断，避免用户真的清空工作台后每次刷新都多发 5 个请求。
    */
-  const isInitialDataEmpty =
-    initialData.bookmarks.length === 0 &&
-    initialData.tasks.length === 0 &&
-    initialData.notes.length === 0 &&
-    initialData.projects.length === 0 &&
-    initialData.prompts.length === 0;
+  const needsBootstrap = initialData === null;
 
   useEffect(() => {
-    if (!isInitialDataEmpty) return;
+    if (!needsBootstrap) return;
     let cancelled = false;
 
     (async () => {
@@ -57,6 +55,8 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
         replacePrompts(data.prompts);
       } catch (error) {
         if (!cancelled) showToast(errorMessage(error, "加载初始数据失败"), "error");
+      } finally {
+        if (!cancelled) setIsBootstrapping(false);
       }
     })();
 
@@ -64,7 +64,7 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
       cancelled = true;
     };
   }, [
-    isInitialDataEmpty,
+    needsBootstrap,
     replaceBookmarks,
     replaceTasks,
     replaceNotes,
@@ -131,6 +131,7 @@ export function useWorkbench(initialData: WorkbenchInitialData) {
     ...promptsApi,
     toasts,
     isRefreshing,
+    isBootstrapping,
     fetchAll,
     showToast,
     copyText,

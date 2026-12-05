@@ -217,9 +217,10 @@ export function WorkspaceView({
 
   const exportJson = async () => {
     try {
-      // 保存动作下沉到 DataAdapter：Web 走 Blob 下载，Tauri 弹原生保存框
-      await getDataAdapter().data.saveExport("json");
-      notify("已导出 JSON 备份");
+      // 保存动作下沉到 DataAdapter：Web 走 Blob 下载，Tauri 弹原生保存框；
+      // 返回 false 说明用户在原生保存框中取消，不提示“已导出”
+      const saved = await getDataAdapter().data.saveExport("json");
+      if (saved) notify("已导出 JSON 备份");
     } catch (error) {
       notify(error instanceof Error && error.message ? error.message : "导出失败", "error");
     }
@@ -227,8 +228,8 @@ export function WorkspaceView({
 
   const exportMarkdown = async () => {
     try {
-      await getDataAdapter().data.saveExport("markdown");
-      notify("已导出 Markdown 文档");
+      const saved = await getDataAdapter().data.saveExport("markdown");
+      if (saved) notify("已导出 Markdown 文档");
     } catch (error) {
       notify(error instanceof Error && error.message ? error.message : "导出失败", "error");
     }

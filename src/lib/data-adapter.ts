@@ -81,9 +81,10 @@ export interface DataAdapter {
     exportMarkdown(): Promise<string>;
     /**
      * 保存导出文件。
-     * Web 端走 Blob + `<a download>`；Tauri 端应弹出原生保存框并写入磁盘。
+     * Web 端走 Blob + `<a download>`，Tauri 端应弹出原生保存框并写入磁盘。
+     * 返回 false 表示用户在原生保存框中取消，调用方不应提示“已导出”。
      */
-    saveExport(format: "json" | "markdown"): Promise<void>;
+    saveExport(format: "json" | "markdown"): Promise<boolean>;
     importData(mode: "merge" | "replace", data: ImportPayload): Promise<ImportResult>;
   };
   /**
@@ -216,6 +217,8 @@ export const httpAdapter: DataAdapter = {
         const text = await httpAdapter.data.exportMarkdown();
         downloadBlob(new Blob([text], { type: "text/markdown" }), `workbench-${stamp}.md`);
       }
+      // 浏览器下载没有“取消”信号，触发即视为已保存
+      return true;
     },
     importData: (mode, data) =>
       request<ImportResult>("/api/data/import", jsonBody("POST", { mode, data })),

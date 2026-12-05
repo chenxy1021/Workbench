@@ -44,17 +44,17 @@ function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(abortError());
     signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        if (signal.aborted) reject(abortError());
-        else resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      }
-    );
+    // 无论成功、失败还是取消，都在 finally 里摘掉监听器：
+    // { once: true } 只在 abort 触发时自动移除，正常返回时仍会残留。
+    promise
+      .then(
+        (value) => {
+          if (signal.aborted) reject(abortError());
+          else resolve(value);
+        },
+        (error) => reject(error)
+      )
+      .finally(() => signal.removeEventListener("abort", onAbort));
   });
 }
 
@@ -124,10 +124,9 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
     data: {
       exportJson: () => cmd("export_data"),
       exportMarkdown: () => cmd("export_markdown"),
-      // 由 Rust 侧弹原生保存框（@tauri-apps/plugin-dialog + plugin-fs）并写入磁盘
-      saveExport: async (format) => {
-        await cmd("save_export", { format });
-      },
+      // 由 Rust 侧弹原生保存框（@tauri-apps/plugin-dialog + plugin-fs）并写入磁盘；
+      // 返回 false 表示用户取消保存，视图层据此跳过“已导出”提示
+      saveExport: (format) => cmd<boolean>("save_export", { format }),
       importData: (mode, data) => cmd("import_data", { mode, data }),
     },
     bootstrap: async (): Promise<WorkbenchInitialData> => {

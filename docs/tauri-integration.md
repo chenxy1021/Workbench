@@ -63,7 +63,10 @@ src/lib/data-adapter.ts
 | `settings.set(key, value)` | `set_setting` | `{ key, value }` | `null` |
 | `data.exportJson()` | `export_data` | — | `ExportPayload` |
 | `data.exportMarkdown()` | `export_markdown` | — | `string` |
+| `data.saveExport(format)` | `save_export` | `{ format: "json" \| "markdown" }` | `boolean`（`false` = 用户取消保存） |
 | `data.importData(mode, data)` | `import_data` | `{ mode, data }` | `ImportResult` |
+
+> `bootstrap()` 没有单独的 Command：Web 端并行请求 5 个 list 接口，Tauri 端即并行调用 `list_bookmarks`、`list_tasks`、`list_notes`、`list_projects`、`list_prompts` 后按领域聚合。
 
 错误处理：Command 返回 `Result<T, String>`，`invoke` 会 reject；`createTauriAdapter` 把 reject 收敛成 `Error(message)`，hooks 里已有的 `errorMessage(error, fallback)` 会直接展示该文案，行为与 Web 端读取 `ApiResponse.error` 一致。
 
@@ -79,7 +82,7 @@ src/lib/data-adapter.ts
 | `src/app/api/system/open`（`open -a`） | `Command::new("open").args(["-a", app, path])`；继续校验 app 白名单与路径存在性 |
 | `src/app/api/search`（FTS5 trigram） | 同一个 SQLite 文件里执行同样的 `MATCH` 查询；trigram 分词在 rusqlite 下同样可用 |
 | `src/app/api/data/*`（`src/lib/backup.ts`） | 事务内批量插入；序列化用 `serde_json`，Markdown 拼接复用同一份模板 |
-| `src/app/page.tsx` 服务端直出 | Tauri 无 Node 进程，首屏改为客户端 shell：挂载后调用 `DataAdapter` 拉全量数据，或由 `main.rs` 启动时预热并缓存 |
+| `src/app/page.tsx` 服务端直出 | Tauri 无 Node 进程，首屏改为客户端 shell：入口传 `initialData={null}`，`useWorkbench` 在挂载后调用 `DataAdapter.bootstrap()` 拉全量数据（期间 `isBootstrapping` 为 true），或由 `main.rs` 启动时预热并缓存 |
 
 注意：`page.tsx` 目前是 `force-dynamic` 的服务端组件，会直接读 SQLite。纯 Tauri 方案里它不能继续在服务端读库。两种可行路线见下一节。
 
@@ -100,7 +103,7 @@ src/lib/data-adapter.ts
 
 1. `next.config.ts` 加 `output: "export"`（或使用自定义协议直接托管 `out/`）。
 2. 删除/停用 `src/app/api/**` 的服务端职责（可保留给 Web 版），数据全部走 `invoke`。
-3. `page.tsx` 改为客户端入口：不再 `dbService` 直出，`WorkbenchClient` 支持 `initialData` 为空时挂载后拉取。
+3. `page.tsx` 改为客户端入口：不再 `dbService` 直出，改为给 `WorkbenchClient` 传 `initialData={null}`；`useWorkbench` 仅在 `null` 时执行 `bootstrap()`。
 4. 按第 2 节实现 Rust Command，复用同一个 SQLite 文件和迁移版本号。
 
 优点：包体小、启动快、无 Node 依赖。缺点：需要重写数据层，并调整首屏直出逻辑。

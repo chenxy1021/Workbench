@@ -53,11 +53,29 @@ describe("Tauri 适配器", () => {
   });
 
   it("saveExport 调用 save_export 命令并透传格式", async () => {
-    const invoke = vi.fn(async () => undefined);
+    const invoke = vi.fn(async () => true);
 
-    await adapterWith(invoke).data.saveExport("markdown");
+    await expect(adapterWith(invoke).data.saveExport("markdown")).resolves.toBe(true);
 
     expect(invoke).toHaveBeenCalledWith("save_export", { format: "markdown" });
+  });
+
+  it("saveExport 返回 false 表示用户在原生保存框中取消", async () => {
+    const invoke = vi.fn(async () => false);
+
+    await expect(adapterWith(invoke).data.saveExport("json")).resolves.toBe(false);
+  });
+
+  it("正常返回后移除 abort 监听器，不残留", async () => {
+    const controller = new AbortController();
+    const removeListener = vi.spyOn(controller.signal, "removeEventListener");
+    const invoke = vi.fn(async () => ({ notes: [], bookmarks: [] }));
+
+    await adapterWith(invoke).search("git", controller.signal);
+    // finally 在 settle 之后的微任务里执行，让出一轮事件循环再断言
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(removeListener).toHaveBeenCalledWith("abort", expect.any(Function));
   });
 
   it("bootstrap 并行拉取五类数据并按领域聚合", async () => {
