@@ -51,6 +51,9 @@ describe("isDevPort", () => {
     expect(isDevPort(5173)).toBe(true);
     expect(isDevPort(8080)).toBe(true);
     expect(isDevPort(49374)).toBe(false);
+    // 5000 / 7000 是 macOS AirPlay 常驻端口，仅在命中工程时展示
+    expect(isDevPort(5000)).toBe(false);
+    expect(isDevPort(7000)).toBe(false);
   });
 });
 

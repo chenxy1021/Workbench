@@ -17,9 +17,21 @@ const MIN_PORT = 1024;
  * 避免把 Electron / 系统服务的随机端口全部塞进雷达。
  */
 const DEV_PORTS = new Set([
-  1234, 1313, 1420, 24678, 3000, 3001, 3002, 3003, 4000, 4173, 4200, 4321, 5000, 5001,
-  5173, 5174, 5175, 5500, 6006, 7000, 7700, 8000, 8001, 8008, 8080, 8081, 8082, 8888,
-  9000, 9001, 9090, 9200,
+  1234, 1313, 1420, 24678, 3000, 3001, 3002, 3003, 4000, 4173, 4200, 4321, 5001, 5173,
+  5174, 5175, 5500, 6006, 7700, 8000, 8001, 8008, 8080, 8081, 8082, 8888, 9000, 9001,
+  9090, 9200,
+]);
+
+/**
+ * macOS AirPlay 接收器会占用 5000 / 7000，且进程名不直观；
+ * 这两个端口只在工作目录命中工程时展示，同时 kill 接口保护系统进程。
+ */
+const SYSTEM_PROCESSES = new Set([
+  "ControlCe",
+  "ControlCenter",
+  "rapportd",
+  "sharingd",
+  "mDNSResponder",
 ]);
 
 export function isDevPort(port: number): boolean {
@@ -161,9 +173,12 @@ export async function killListeningProcess(pid: number): Promise<void> {
     throw new Error("拒绝终止当前工作台服务进程");
   }
 
-  const listeners = await scanRawListeners();
-  if (!listeners.some((item) => item.pid === pid)) {
+  const listener = (await scanRawListeners()).find((item) => item.pid === pid);
+  if (!listener) {
     throw new Error("该进程已不在监听状态");
+  }
+  if (SYSTEM_PROCESSES.has(listener.process)) {
+    throw new Error(`拒绝终止系统进程：${listener.process}`);
   }
 
   process.kill(pid, "SIGTERM");
