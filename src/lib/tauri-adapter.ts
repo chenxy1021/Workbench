@@ -1,9 +1,12 @@
 import type { DataAdapter } from "./data-adapter";
 import type {
   AIPrompt,
+  AgentCliStatus,
   Bookmark,
+  ListeningPort,
   Note,
   Project,
+  ProjectScriptsPayload,
   Task,
   WorkbenchInitialData,
 } from "@/types/workbench";
@@ -100,6 +103,11 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       },
       git: (id) => cmd("project_git", { id: id ?? null }),
       context: (id) => cmd("project_context", { id }),
+      scripts: (id) =>
+        cmd<ProjectScriptsPayload[]>("project_scripts", { id: id ?? null }),
+      runScript: async (id, script) => {
+        await cmd("run_project_script", { id, script });
+      },
     },
     prompts: {
       list: () => cmd("list_prompts"),
@@ -113,6 +121,11 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       open: async (targetPath, app) => {
         await cmd("open_path", { targetPath, app });
       },
+      ports: () => cmd<ListeningPort[]>("list_ports"),
+      killPort: async (pid) => {
+        await cmd("kill_port", { pid });
+      },
+      agents: () => cmd<AgentCliStatus[]>("scan_agents"),
     },
     search: (q, signal) => withAbort(cmd("search", { q }), signal),
     settings: {

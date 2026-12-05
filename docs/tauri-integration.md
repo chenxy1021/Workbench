@@ -53,11 +53,16 @@ src/lib/data-adapter.ts
 | `projects.remove(id)` | `delete_project` | `{ id }` | `null` |
 | `projects.git(id?)` | `project_git` | `{ id: number \| null }` | `ProjectGitStatus[]` |
 | `projects.context(id)` | `project_context` | `{ id }` | `ProjectContextPayload` |
+| `projects.scripts(id?)` | `project_scripts` | `{ id: number \| null }` | `ProjectScriptsPayload[]` |
+| `projects.runScript(id, script)` | `run_project_script` | `{ id, script }` | `null` |
 | `prompts.list()` | `list_prompts` | — | `AIPrompt[]` |
 | `prompts.create(input)` | `create_prompt` | `{ input }` | `AIPrompt` |
 | `prompts.remove(id)` | `delete_prompt` | `{ id }` | `null` |
 | `system.stats()` | `system_stats` | — | `SystemStats` |
 | `system.open(targetPath, app)` | `open_path` | `{ targetPath, app }` | `null` |
+| `system.ports()` | `list_ports` | — | `ListeningPort[]` |
+| `system.killPort(pid)` | `kill_port` | `{ pid }` | `null` |
+| `system.agents()` | `scan_agents` | — | `AgentCliStatus[]` |
 | `search(q)` | `search` | `{ q }` | `{ notes, bookmarks }` |
 | `settings.getAll()` | `get_settings` | — | `Record<string, string>` |
 | `settings.set(key, value)` | `set_setting` | `{ key, value }` | `null` |
@@ -80,6 +85,9 @@ src/lib/data-adapter.ts
 | `src/lib/git.ts`（`execFile`） | `std::process::Command::new("git")`，保持数组传参、超时与输出长度上限 |
 | `src/app/api/system/stats`（Node `os`） | `sysinfo` crate（CPU、内存、hostname、uptime） |
 | `src/app/api/system/open`（`open -a`） | `Command::new("open").args(["-a", app, path])`；继续校验 app 白名单与路径存在性 |
+| `src/lib/ports.ts`（`lsof`） | 解析 `lsof -nP -iTCP -sTCP:LISTEN -F pcn`；kill 前校验 PID 仍在监听且不是本进程 |
+| `src/lib/project-scripts.ts` | 读取 `package.json` / `Makefile` / `Cargo.toml`；启动时用 `Command` 打开 Terminal，脚本名必须来自解析结果 |
+| `src/lib/agent-cli.ts`（`which` / `--version`） | 用 `which` + `--version` 探测，配置项只做文件存在性判断，不读取内容 |
 | `src/app/api/search`（FTS5 trigram） | 同一个 SQLite 文件里执行同样的 `MATCH` 查询；trigram 分词在 rusqlite 下同样可用 |
 | `src/app/api/data/*`（`src/lib/backup.ts`） | 事务内批量插入；序列化用 `serde_json`，Markdown 拼接复用同一份模板 |
 | `src/app/page.tsx` 服务端直出 | Tauri 无 Node 进程，首屏改为客户端 shell：入口传 `initialData={null}`，`useWorkbench` 在挂载后调用 `DataAdapter.bootstrap()` 拉全量数据（期间 `isBootstrapping` 为 true），或由 `main.rs` 启动时预热并缓存 |

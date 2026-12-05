@@ -18,6 +18,11 @@ import {
   GripVertical,
   SlidersHorizontal,
   PanelRight,
+  Radar,
+  Bot,
+  Power,
+  RefreshCw,
+  Terminal,
 } from "lucide-react";
 import {
   DndContext,
@@ -34,12 +39,15 @@ import {
   DashboardLayout,
   DashboardWidgetId,
   DetailItem,
+  ListeningPort,
   NavTab,
   Note,
   Project,
   Task,
 } from "@/types/workbench";
 import { useSystemStats } from "@/lib/hooks/useSystemStats";
+import { usePorts } from "@/lib/hooks/usePorts";
+import { useAgentClis } from "@/lib/hooks/useAgentClis";
 import { getDataAdapter } from "@/lib/data-adapter";
 
 interface DashboardViewProps {
@@ -52,6 +60,7 @@ interface DashboardViewProps {
   onOpenProject: (proj: Project) => void;
   onNavigateTab: (tab: NavTab) => void;
   onOpenDetail?: (item: DetailItem) => void;
+  onNotify?: (text: string, type?: "success" | "error" | "info") => void;
 }
 
 const DEFAULT_ORDER: DashboardWidgetId[] = [
@@ -61,6 +70,8 @@ const DEFAULT_ORDER: DashboardWidgetId[] = [
   "tasks",
   "note",
   "projects",
+  "ports",
+  "agents",
 ];
 
 const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
@@ -70,6 +81,8 @@ const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
   tasks: "待办精选",
   note: "置顶速记",
   projects: "本地开发工作区",
+  ports: "本地端口雷达",
+  agents: "Agent CLI 状态",
 };
 
 const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
@@ -79,6 +92,8 @@ const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
   tasks: "md:col-span-4",
   note: "md:col-span-6",
   projects: "md:col-span-6",
+  ports: "md:col-span-6",
+  agents: "md:col-span-6",
 };
 
 const WIDGET_CARD: Record<DashboardWidgetId, string> = {
@@ -88,6 +103,8 @@ const WIDGET_CARD: Record<DashboardWidgetId, string> = {
   tasks: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   note: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   projects: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  ports: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  agents: "glass-card rounded-3xl p-6 flex flex-col justify-between",
 };
 
 function normalizeLayout(input: Partial<DashboardLayout> | null): DashboardLayout {
@@ -150,9 +167,29 @@ export function DashboardView({
   onOpenProject,
   onNavigateTab,
   onOpenDetail,
+  onNotify,
 }: DashboardViewProps) {
   // 系统指标只在本组件订阅，CPU/内存刷新不会牵连整页
   const systemStats = useSystemStats();
+  const { ports, refresh: refreshPorts, kill: killPortProcess } = usePorts();
+  const { agents, loading: agentsLoading, refresh: refreshAgents } = useAgentClis();
+
+  const openPort = async (port: ListeningPort) => {
+    try {
+      await getDataAdapter().system.open(port.url, "");
+    } catch (error) {
+      onNotify?.(error instanceof Error ? error.message : "打开端口失败", "error");
+    }
+  };
+
+  const handleKillPort = async (port: ListeningPort) => {
+    try {
+      await killPortProcess(port.pid);
+      onNotify?.(`已终止 ${port.process}（PID ${port.pid}），释放端口 ${port.port}`);
+    } catch (error) {
+      onNotify?.(error instanceof Error ? error.message : "终止进程失败", "error");
+    }
+  };
   const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
   const [layout, setLayout] = useState<DashboardLayout>(() => normalizeLayout(null));
   const [layoutOpen, setLayoutOpen] = useState(false);
@@ -529,7 +566,18 @@ export function DashboardView({
             >
               <div className="min-w-0 pr-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
+                  <span
+                    title={
+                      ports.some((port) => port.projectId === proj.id)
+                        ? "有开发服务正在运行"
+                        : "当前未检测到监听端口"
+                    }
+                    className={`w-2 h-2 rounded-full ${
+                      ports.some((port) => port.projectId === proj.id)
+                        ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"
+                        : "bg-fg-faint/50"
+                    }`}
+                  />
                   <button
                     onClick={() => onOpenDetail?.({ kind: "project", item: proj })}
                     className="text-xs font-semibold text-fg-strong truncate hover:underline text-left"
@@ -558,6 +606,153 @@ export function DashboardView({
 
         <div className="pt-2 text-right">
           <span className="text-[11px] text-fg-subtle font-mono">支持用 Cursor / VS Code 打开</span>
+        </div>
+      </>
+    ),
+
+    ports: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+              <Radar className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">本地端口雷达</h3>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
+              {ports.length}
+            </span>
+          </div>
+          <button
+            onClick={() => void refreshPorts()}
+            title="重新扫描"
+            className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="space-y-2 my-3 max-h-60 overflow-y-auto pr-1">
+          {ports.length === 0 ? (
+            <div className="py-8 text-center text-xs text-fg-subtle">
+              当前没有监听的开发端口
+            </div>
+          ) : (
+            ports.map((port) => (
+              <div
+                key={`${port.pid}-${port.port}`}
+                className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-1 border border-line-subtle hover:border-line transition-colors"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span className="font-mono text-xs text-fg-strong num-tabular shrink-0">
+                  :{port.port}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-fg truncate">
+                    {port.process}
+                    <span className="text-fg-subtle"> · PID {port.pid}</span>
+                  </div>
+                  {port.projectName && (
+                    <div className="text-[10px] text-cyan-300/80 truncate">
+                      {port.projectName}
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => void openPort(port)}
+                  title={`在浏览器打开 ${port.url}`}
+                  className="p-1.5 rounded-lg bg-surface-2 hover:bg-blue-500/20 text-fg-muted hover:text-blue-300 active:scale-90 transition-all"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => void handleKillPort(port)}
+                  title="终止进程并释放端口"
+                  className="p-1.5 rounded-lg bg-surface-2 hover:bg-red-500/20 text-fg-muted hover:text-red-400 active:scale-90 transition-all"
+                >
+                  <Power className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="pt-2 text-[11px] text-fg-subtle">
+          每 8 秒自动刷新；展示常见开发端口及命中工程的进程
+        </div>
+      </>
+    ),
+
+    agents: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
+              <Bot className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">Agent CLI 状态</h3>
+          </div>
+          <button
+            onClick={() => void refreshAgents()}
+            title="重新检测"
+            className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${agentsLoading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+
+        <div className="space-y-2 my-3">
+          {agents.length === 0 ? (
+            <div className="py-8 text-center text-xs text-fg-subtle">正在检测本地 Agent CLI…</div>
+          ) : (
+            agents.map((agent) => (
+              <div
+                key={agent.id}
+                className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-1 border border-line-subtle"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    agent.active
+                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"
+                      : agent.installed
+                        ? "bg-amber-400"
+                        : "bg-fg-faint/50"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-fg-strong truncate flex items-center gap-1.5">
+                    <Terminal className="w-3 h-3 text-fg-subtle shrink-0" />
+                    {agent.name}
+                  </div>
+                  <div className="text-[10px] text-fg-subtle truncate font-mono">
+                    {agent.version || agent.path || agent.command}
+                  </div>
+                </div>
+                <span
+                  className={`text-[9px] px-1.5 py-0.5 rounded-full shrink-0 ${
+                    agent.active && agent.configured
+                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                      : agent.active
+                        ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                        : agent.installed
+                          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          : "bg-surface-2 text-fg-subtle border border-line-subtle"
+                  }`}
+                >
+                  {!agent.installed
+                    ? "未安装"
+                    : !agent.active
+                      ? "不可用"
+                      : agent.configured
+                        ? "已激活"
+                        : "已安装"}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="pt-2 text-[11px] text-fg-subtle">
+          只检测二进制与登录配置是否存在，不读取任何密钥内容
         </div>
       </>
     ),

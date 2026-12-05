@@ -87,16 +87,30 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
 
   /**
    * 打包工程上下文：抓取 git 分支 / 最近提交 / 顶层目录 / diff，
-   * 若提示词库里存在 {{context}} 模板则自动套入，最后复制到剪贴板。
+   * 若提示词库里存在占位符模板则自动套入，最后复制到剪贴板。
+   * 支持 {{context}}（整段）以及 {{branch}} / {{commits}} / {{tree}} / {{diff}} 细粒度变量。
    */
   const packProjectContext = useCallback(
     async (project: Project) => {
       try {
         const context = await getDataAdapter().projects.context(project.id);
-        const template = prompts.find((prompt) => prompt.prompt.includes("{{context}}"));
-        const text = template
-          ? template.prompt.replaceAll("{{context}}", context.text)
-          : context.text;
+        const placeholder = /\{\{(context|branch|commits|tree|diff)\}\}/;
+        const template = prompts.find((prompt) => placeholder.test(prompt.prompt));
+
+        let text = template ? template.prompt : context.text;
+        if (template) {
+          const values: Record<string, string> = {
+            "{{context}}": context.text,
+            "{{branch}}": context.branch ?? "",
+            "{{commits}}": context.recentCommits,
+            "{{tree}}": context.tree,
+            "{{diff}}": context.stagedDiff,
+          };
+          for (const [token, value] of Object.entries(values)) {
+            text = text.replaceAll(token, value);
+          }
+        }
+
         await copyText(text);
         showToast(
           template ? `已套用「${template.title}」并复制工程上下文` : "工程上下文已复制"

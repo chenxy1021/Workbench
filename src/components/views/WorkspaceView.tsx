@@ -34,6 +34,8 @@ import {
   ImportPayload,
 } from "@/types/workbench";
 import { getDataAdapter } from "@/lib/data-adapter";
+import { usePorts } from "@/lib/hooks/usePorts";
+import { useProjectScripts } from "@/lib/hooks/useProjectScripts";
 
 type NotifyType = "success" | "error" | "info";
 
@@ -162,6 +164,22 @@ export function WorkspaceView({
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const notify = (text: string, type: NotifyType = "success") => onNotify?.(text, type);
+  const { ports } = usePorts();
+  const { byProject: scriptsByProject } = useProjectScripts();
+  const [runningScript, setRunningScript] = useState<string | null>(null);
+
+  const startScript = async (proj: Project, script: string) => {
+    const key = `${proj.id}:${script}`;
+    setRunningScript(key);
+    try {
+      await getDataAdapter().projects.runScript(proj.id, script);
+      notify(`已在终端启动 ${script}`);
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "启动脚本失败", "error");
+    } finally {
+      setRunningScript(null);
+    }
+  };
 
   const [projName, setProjName] = useState("");
   const [projPath, setProjPath] = useState("");
@@ -365,6 +383,19 @@ export function WorkspaceView({
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-2 text-fg-muted">
                       {proj.category || "通用"}
                     </span>
+                    {ports
+                      .filter((port) => port.projectId === proj.id)
+                      .slice(0, 1)
+                      .map((port) => (
+                        <span
+                          key={port.port}
+                          title={`${port.process} · PID ${port.pid}`}
+                          className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          运行中 :{port.port}
+                        </span>
+                      ))}
                   </div>
 
                   <button
@@ -395,6 +426,26 @@ export function WorkspaceView({
                     loading={gitRefreshingIds.has(proj.id)}
                     onRefresh={() => onRefreshGit(proj.id)}
                   />
+                )}
+
+                {(scriptsByProject.get(proj.id) ?? []).length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {(scriptsByProject.get(proj.id) ?? []).slice(0, 5).map((script) => {
+                      const busy = runningScript === `${proj.id}:${script.name}`;
+                      return (
+                        <button
+                          key={`${script.source}:${script.name}`}
+                          onClick={() => void startScript(proj, script.name)}
+                          disabled={busy}
+                          title={script.command}
+                          className="px-2 py-1 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle hover:border-line text-[10px] font-mono text-fg-muted hover:text-fg-strong active:scale-95 transition-all inline-flex items-center gap-1 disabled:opacity-60"
+                        >
+                          <Play className={`w-2.5 h-2.5 ${busy ? "animate-pulse" : ""}`} />
+                          {script.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 

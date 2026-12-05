@@ -17,7 +17,10 @@
   - 自动检测本地目录存在状态。
   - **本地 Git 状态侦测**：在工程卡片上展示当前分支、未提交变更数与领先/落后提交，支持手动刷新，非 Git 目录自动降级。
   - **一键在 Cursor / VS Code / Terminal / 访达中唤起本地项目**。
-  - 精选 AI Prompt 模板库（严谨代码审查、类型推导、文案润色），支持自定义添加与一键复制。
+  - **工程 Scripts 快捷启动**：解析 `package.json` / `Makefile` / `Cargo.toml`，在工程卡片上生成 dev / build / test 按钮，一键拉起 Terminal。
+  - **本地端口雷达**：扫描正在监听的开发端口（3000 / 5173 / 8080 等），展示进程与 PID，支持浏览器打开、一键终止；工作目录命中工程时在卡片上亮起运行中状态。
+  - 精选 AI Prompt 模板库（严谨代码审查、类型推导、文案润色），支持自定义添加与一键复制；打包工程上下文时支持 `{{context}}` / `{{branch}}` / `{{commits}}` / `{{tree}}` / `{{diff}}` 变量。
+- 🤖 **本地 Agent CLI 状态**：检测 Claude Code / Codex / Gemini / Cursor Agent / Aider / Ollama 的安装、可执行与登录配置状态，只读探测，不读取密钥。
 - 🗄️ **嵌入式 SQLite 持久化**：数据本地保存在 `data/workbench.sqlite`，单文件轻量可靠，毫秒级响应。
 
 ---
@@ -63,9 +66,10 @@ Workbench/
 │   │   │   ├── tasks/          # 任务看板 CRUD
 │   │   │   ├── notes/          # 速记与代码片段 CRUD
 │   │   │   ├── projects/       # 本地开发项目 CRUD
-│   │   │   │   └── git/        # 本地 Git 仓库状态侦测
+│   │   │   │   ├── git/        # 本地 Git 仓库状态侦测
+│   │   │   │   └── scripts/    # 工程脚本解析与一键启动
 │   │   │   ├── prompts/        # AI Prompt 模板 CRUD
-│   │   │   └── system/         # 系统状态监控与应用启动
+│   │   │   └── system/         # 系统状态监控、端口雷达、Agent CLI 扫描
 │   │   ├── globals.css         # 苹果风毛玻璃与环境光晕样式
 │   │   ├── layout.tsx          # 根布局
 │   │   └── page.tsx            # 工作台主入口
@@ -89,6 +93,9 @@ Workbench/
 │   │   ├── backup.ts           # 数据导出 / 导入（JSON、Markdown）
 │   │   ├── validation.ts       # 接口入参的 zod 校验
 │   │   ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
+│   │   ├── ports.ts            # 本机端口雷达与工程目录匹配
+│   │   ├── project-scripts.ts  # package.json / Makefile / Cargo.toml 脚本
+│   │   ├── agent-cli.ts        # 本地 Agent CLI 安装 / 可执行 / 配置状态
 │   │   ├── hooks/              # 按领域拆分的业务 hooks
 │   │   │   ├── useBookmarks.ts   # 书签增删改查
 │   │   │   ├── useTasks.ts       # 任务增删改查
@@ -96,6 +103,9 @@ Workbench/
 │   │   │   ├── useProjects.ts    # 工程管理与上下文打包
 │   │   │   ├── usePrompts.ts     # AI 提示词模板
 │   │   │   ├── useSystemStats.ts # 系统资源轮询
+│   │   │   ├── usePorts.ts       # 端口雷达轮询
+│   │   │   ├── useAgentClis.ts   # Agent CLI 状态
+│   │   │   ├── useProjectScripts.ts # 工程脚本
 │   │   │   ├── useToast.ts       # 全局提示消息
 │   │   │   └── types.ts          # hooks 共享类型与错误文案
 │   │   ├── useTheme.ts         # 主题状态（localStorage + 系统偏好）

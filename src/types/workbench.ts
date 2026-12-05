@@ -152,7 +152,53 @@ export type DashboardWidgetId =
   | "launcher"
   | "tasks"
   | "note"
-  | "projects";
+  | "projects"
+  | "ports"
+  | "agents";
+
+/** 本机正在监听的一个端口（开发服务器雷达） */
+export interface ListeningPort {
+  port: number;
+  pid: number;
+  /** 进程名，如 node / vite / docker */
+  process: string;
+  /** 进程工作目录；读不到时为空 */
+  cwd?: string;
+  /** 工作目录命中 projects 列表时回填 */
+  projectId?: number;
+  projectName?: string;
+  /** 可直接在浏览器打开的本地地址 */
+  url: string;
+}
+
+/** 本地 Agent CLI 的安装 / 可执行 / 已配置状态 */
+export interface AgentCliStatus {
+  id: string;
+  name: string;
+  command: string;
+  installed: boolean;
+  /** 能正常执行 --version（激活可用） */
+  active: boolean;
+  /** 检测到登录 / 配置文件，通常意味着已授权 */
+  configured: boolean;
+  version?: string;
+  path?: string;
+  configPath?: string;
+  error?: string;
+}
+
+/** 从 package.json / Makefile / Cargo.toml 解析出的可执行脚本 */
+export interface ProjectScript {
+  name: string;
+  command: string;
+  source: "package.json" | "Makefile" | "Cargo.toml";
+}
+
+export interface ProjectScriptsPayload {
+  projectId: number;
+  name: string;
+  scripts: ProjectScript[];
+}
 
 export interface DashboardLayout {
   order: DashboardWidgetId[];

@@ -100,6 +100,18 @@ export const systemOpenSchema = z.object({
   app: z.string().optional(),
 });
 
+export const portKillSchema = z.object({
+  pid: z.coerce
+    .number({ error: "缺少或非法的进程 ID" })
+    .int("进程 ID 必须为整数")
+    .positive("进程 ID 必须为正整数"),
+});
+
+export const projectScriptRunSchema = z.object({
+  id: idSchema,
+  script: requiredString("缺少脚本名称"),
+});
+
 export const settingPutSchema = z.object({
   key: z
     .string({ error: "缺少设置项" })

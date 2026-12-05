@@ -103,6 +103,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
                 onOpenProject={openProject}
                 onNavigateTab={setActiveTab}
                 onOpenDetail={setDetail}
+                onNotify={showToast}
               />
             </motion.div>
           )}

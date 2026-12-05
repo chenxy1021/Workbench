@@ -2,11 +2,13 @@
 
 import {
   AIPrompt,
+  AgentCliStatus,
   ApiResponse,
   Bookmark,
   ExportPayload,
   ImportPayload,
   ImportResult,
+  ListeningPort,
   NewBookmarkInput,
   NewNoteInput,
   NewProjectInput,
@@ -16,6 +18,7 @@ import {
   Project,
   ProjectContextPayload,
   ProjectGitStatus,
+  ProjectScriptsPayload,
   SearchResult,
   SystemStats,
   Task,
@@ -61,6 +64,10 @@ export interface DataAdapter {
     remove(id: number): Promise<void>;
     git(id?: number): Promise<ProjectGitStatus[]>;
     context(id: number): Promise<ProjectContextPayload>;
+    /** 读取工程可一键执行的脚本；不传 id 时返回全部工程 */
+    scripts(id?: number): Promise<ProjectScriptsPayload[]>;
+    /** 在 Terminal 中执行解析出的脚本（脚本名须来自 scripts() 结果） */
+    runScript(id: number, script: string): Promise<void>;
   };
   prompts: {
     list(): Promise<AIPrompt[]>;
@@ -70,6 +77,12 @@ export interface DataAdapter {
   system: {
     stats(): Promise<SystemStats>;
     open(targetPath: string, app: string): Promise<void>;
+    /** 本机正在监听的端口，并标注命中的本地工程 */
+    ports(): Promise<ListeningPort[]>;
+    /** 结束监听该端口的进程（拒绝当前服务自身） */
+    killPort(pid: number): Promise<void>;
+    /** 扫描本机 Agent CLI 的安装 / 可执行 / 配置状态 */
+    agents(): Promise<AgentCliStatus[]>;
   };
   search(q: string, signal?: AbortSignal): Promise<SearchResult>;
   settings: {
@@ -176,6 +189,13 @@ export const httpAdapter: DataAdapter = {
     git: (id) =>
       request<ProjectGitStatus[]>(id == null ? "/api/projects/git" : `/api/projects/git?id=${id}`),
     context: (id) => request<ProjectContextPayload>(`/api/projects/context?id=${id}`),
+    scripts: (id) =>
+      request<ProjectScriptsPayload[]>(
+        id == null ? "/api/projects/scripts" : `/api/projects/scripts?id=${id}`
+      ),
+    runScript: async (id, script) => {
+      await request("/api/projects/scripts", jsonBody("POST", { id, script }));
+    },
   },
   prompts: {
     list: () => request<AIPrompt[]>("/api/prompts"),
@@ -189,6 +209,11 @@ export const httpAdapter: DataAdapter = {
     open: async (targetPath, app) => {
       await request("/api/system/open", jsonBody("POST", { targetPath, app }));
     },
+    ports: () => request<ListeningPort[]>("/api/system/ports"),
+    killPort: async (pid) => {
+      await request("/api/system/ports", jsonBody("POST", { pid }));
+    },
+    agents: () => request<AgentCliStatus[]>("/api/system/agents"),
   },
   search: (q, signal) =>
     request<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),

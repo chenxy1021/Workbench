@@ -25,7 +25,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
     }
 
-    const targetPath = expandHomePath(parsed.data.targetPath);
+    // 端口雷达会传 http://localhost:xxxx，这类目标直接交给 open，不做文件系统校验
+    const rawTarget = parsed.data.targetPath;
+    if (/^https?:\/\//i.test(rawTarget)) {
+      let url: URL;
+      try {
+        url = new URL(rawTarget);
+      } catch {
+        return NextResponse.json({ success: false, error: "非法的 URL" }, { status: 400 });
+      }
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return NextResponse.json({ success: false, error: "非法的 URL" }, { status: 400 });
+      }
+      await execFileAsync("open", [url.toString()], { timeout: 10000, windowsHide: true });
+      return NextResponse.json({ success: true, message: "已在浏览器打开" });
+    }
+
+    const targetPath = expandHomePath(rawTarget);
     if (!fs.existsSync(targetPath)) {
       return NextResponse.json(
         { success: false, error: `路径不存在：${targetPath}` },
