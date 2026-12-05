@@ -2,17 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { Search, Cpu, HardDrive, Maximize2, Minimize2, RefreshCw } from "lucide-react";
-import { SystemStats } from "@/types/workbench";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useSystemStats } from "@/lib/hooks/useSystemStats";
 
 interface TopBarProps {
   onOpenCommand: () => void;
-  systemStats: SystemStats | null;
   onRefresh: () => void;
   isRefreshing?: boolean;
 }
 
-export function TopBar({ onOpenCommand, systemStats, onRefresh, isRefreshing }: TopBarProps) {
+export function TopBar({ onOpenCommand, onRefresh, isRefreshing }: TopBarProps) {
+  // 顶栏只订阅系统指标，不参与业务数据的重渲染
+  const systemStats = useSystemStats();
   const [currentTime, setCurrentTime] = useState("");
   const [currentDate, setCurrentDate] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);

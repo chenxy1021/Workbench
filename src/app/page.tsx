@@ -1,202 +1,25 @@
-"use client";
+import fs from "node:fs";
+import { dbService } from "@/lib/db";
+import { expandHomePath } from "@/lib/git";
+import { WorkbenchClient } from "@/components/WorkbenchClient";
+import { Project, WorkbenchInitialData } from "@/types/workbench";
 
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { AmbientBackground } from "@/components/AmbientBackground";
-import { TopBar } from "@/components/TopBar";
-import { NavigationDock, NavTab } from "@/components/NavigationDock";
-import { CommandPalette } from "@/components/CommandPalette";
-import { DashboardView } from "@/components/views/DashboardView";
-import { LauncherView } from "@/components/views/LauncherView";
-import { KanbanView } from "@/components/views/KanbanView";
-import { NotesView } from "@/components/views/NotesView";
-import { WorkspaceView } from "@/components/views/WorkspaceView";
-import { ToastContainer } from "@/components/Toast";
-import { useWorkbench } from "@/lib/useWorkbench";
+// 首屏直接从同进程的 SQLite 读取，避免挂载后再请求一遍接口导致的空白帧
+export const dynamic = "force-dynamic";
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
-  const [isCommandOpen, setIsCommandOpen] = useState(false);
-  const [commandSession, setCommandSession] = useState(0);
+  const projects: Project[] = dbService.projects.getAll().map((project) => ({
+    ...project,
+    exists: fs.existsSync(expandHomePath(project.path)),
+  }));
 
-  const {
-    systemStats,
-    bookmarks,
-    tasks,
-    notes,
+  const initialData: WorkbenchInitialData = {
+    bookmarks: dbService.bookmarks.getAll(),
+    tasks: dbService.tasks.getAll(),
+    notes: dbService.notes.getAll(),
     projects,
-    prompts,
-    projectGit,
-    projectGitError,
-    gitRefreshingIds,
-    isRefreshing,
-    toasts,
-    fetchAll,
-    refreshProjectGit,
-    openBookmark,
-    addBookmark,
-    deleteBookmark,
-    addTask,
-    updateTask,
-    deleteTask,
-    addNote,
-    updateNote,
-    deleteNote,
-    openProject,
-    addProject,
-    deleteProject,
-    addPrompt,
-    deletePrompt,
-  } = useWorkbench();
-
-  const pendingTaskCount = tasks.filter((t) => t.status !== "done").length;
-
-  const openCommand = () => {
-    // 每次唤出都换一个 key，让命令面板以干净的搜索状态重新挂载
-    setCommandSession((n) => n + 1);
-    setIsCommandOpen(true);
+    prompts: dbService.prompts.getAll(),
   };
 
-  return (
-    <div className="relative min-h-screen">
-      <AmbientBackground />
-      <ToastContainer toasts={toasts} />
-
-      <TopBar
-        onOpenCommand={openCommand}
-        systemStats={systemStats}
-        onRefresh={fetchAll}
-        isRefreshing={isRefreshing}
-      />
-
-      <main className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-8">
-        <AnimatePresence mode="wait">
-          {activeTab === "dashboard" && (
-            <motion.div
-              key="dashboard"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <DashboardView
-                systemStats={systemStats}
-                bookmarks={bookmarks}
-                tasks={tasks}
-                notes={notes}
-                projects={projects}
-                onOpenBookmark={openBookmark}
-                onToggleTask={(task) =>
-                  updateTask({
-                    id: task.id,
-                    status: task.status === "done" ? "todo" : "done",
-                  })
-                }
-                onOpenProject={openProject}
-                onNavigateTab={setActiveTab}
-              />
-            </motion.div>
-          )}
-
-          {activeTab === "launcher" && (
-            <motion.div
-              key="launcher"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <LauncherView
-                bookmarks={bookmarks}
-                onOpenBookmark={openBookmark}
-                onAddBookmark={addBookmark}
-                onDeleteBookmark={deleteBookmark}
-              />
-            </motion.div>
-          )}
-
-          {activeTab === "kanban" && (
-            <motion.div
-              key="kanban"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <KanbanView
-                tasks={tasks}
-                onAddTask={addTask}
-                onUpdateTask={updateTask}
-                onDeleteTask={deleteTask}
-              />
-            </motion.div>
-          )}
-
-          {activeTab === "notes" && (
-            <motion.div
-              key="notes"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <NotesView
-                notes={notes}
-                onAddNote={addNote}
-                onUpdateNote={updateNote}
-                onDeleteNote={deleteNote}
-              />
-            </motion.div>
-          )}
-
-          {activeTab === "workspace" && (
-            <motion.div
-              key="workspace"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <WorkspaceView
-                projects={projects}
-                prompts={prompts}
-                projectGit={projectGit}
-                projectGitError={projectGitError}
-                gitRefreshingIds={gitRefreshingIds}
-                onOpenProject={openProject}
-                onAddProject={addProject}
-                onDeleteProject={deleteProject}
-                onAddPrompt={addPrompt}
-                onDeletePrompt={deletePrompt}
-                onRefreshGit={refreshProjectGit}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
-
-      <NavigationDock
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        taskCount={pendingTaskCount}
-        noteCount={notes.length}
-      />
-
-      <CommandPalette
-        key={commandSession}
-        isOpen={isCommandOpen}
-        onOpen={openCommand}
-        onClose={() => setIsCommandOpen(false)}
-        onNavigateTab={(tab) => {
-          setActiveTab(tab);
-          setIsCommandOpen(false);
-        }}
-        bookmarks={bookmarks}
-        tasks={tasks}
-        notes={notes}
-        projects={projects}
-        onOpenProject={openProject}
-      />
-    </div>
-  );
+  return <WorkbenchClient initialData={initialData} />;
 }

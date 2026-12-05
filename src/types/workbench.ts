@@ -138,6 +138,15 @@ export interface NewPromptInput {
   tags?: string;
 }
 
+/** 服务端首屏直出的初始数据，注入客户端后无需再等挂载请求 */
+export interface WorkbenchInitialData {
+  bookmarks: Bookmark[];
+  tasks: Task[];
+  notes: Note[];
+  projects: Project[];
+  prompts: AIPrompt[];
+}
+
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;

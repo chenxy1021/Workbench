@@ -16,10 +16,10 @@ import {
   FolderGit2,
   CheckCircle2,
 } from "lucide-react";
-import { Bookmark, Task, Note, Project, SystemStats, NavTab } from "@/types/workbench";
+import { Bookmark, Task, Note, Project, NavTab } from "@/types/workbench";
+import { useSystemStats } from "@/lib/hooks/useSystemStats";
 
 interface DashboardViewProps {
-  systemStats: SystemStats | null;
   bookmarks: Bookmark[];
   tasks: Task[];
   notes: Note[];
@@ -31,7 +31,6 @@ interface DashboardViewProps {
 }
 
 export function DashboardView({
-  systemStats,
   bookmarks,
   tasks,
   notes,
@@ -41,6 +40,8 @@ export function DashboardView({
   onOpenProject,
   onNavigateTab,
 }: DashboardViewProps) {
+  // 系统指标只在本组件订阅，CPU/内存刷新不会牵连整页
+  const systemStats = useSystemStats();
   const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
 
   // Time-aware greeting
