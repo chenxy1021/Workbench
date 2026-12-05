@@ -1,13 +1,21 @@
 "use client";
 
 import {
+  AIBreakdownItem,
+  AIConfigView,
   AIPrompt,
   AgentCliStatus,
   ApiResponse,
+  BackupSyncResult,
   Bookmark,
   ExportPayload,
+  FeedSnapshot,
+  FeedSource,
+  FocusDay,
   ImportPayload,
   ImportResult,
+  InboxItem,
+  InboxTarget,
   ListeningPort,
   NewBookmarkInput,
   NewNoteInput,
@@ -89,9 +97,41 @@ export interface DataAdapter {
     getAll(): Promise<Record<string, string>>;
     set(key: string, value: string): Promise<void>;
   };
+  focus: {
+    record(taskId: number | null, seconds: number): Promise<void>;
+    stats(days?: number): Promise<FocusDay[]>;
+  };
+  inbox: {
+    list(): Promise<InboxItem[]>;
+    create(content: string): Promise<InboxItem>;
+    remove(id: number): Promise<void>;
+    convert(id: number, target: InboxTarget): Promise<{ target: InboxTarget; id: number; title: string }>;
+  };
+  ai: {
+    config(): Promise<AIConfigView>;
+    saveConfig(input: {
+      provider: AIConfigView["provider"];
+      baseUrl?: string;
+      model?: string;
+      apiKey?: string;
+    }): Promise<AIConfigView>;
+    breakdown(text: string): Promise<AIBreakdownItem[]>;
+    note(
+      action: "explain" | "comment" | "convert",
+      content: string,
+      language?: string
+    ): Promise<string>;
+    commitMessage(projectId: number): Promise<string>;
+  };
+  feeds: {
+    get(): Promise<FeedSnapshot>;
+    save(sources: FeedSource[]): Promise<FeedSnapshot>;
+  };
   data: {
     exportJson(): Promise<ExportPayload>;
     exportMarkdown(): Promise<string>;
+    /** 导出 JSON 到指定本地 Git 仓库并 commit / push */
+    syncBackup(repoPath: string): Promise<BackupSyncResult>;
     /**
      * 保存导出文件。
      * Web 端走 Blob + `<a download>`，Tauri 端应弹出原生保存框并写入磁盘。
@@ -215,6 +255,55 @@ export const httpAdapter: DataAdapter = {
     },
     agents: () => request<AgentCliStatus[]>("/api/system/agents"),
   },
+  focus: {
+    record: async (taskId, seconds) => {
+      await request("/api/focus", jsonBody("POST", { taskId, seconds }));
+    },
+    stats: (days = 84) => request<FocusDay[]>(`/api/focus?days=${days}`),
+  },
+  inbox: {
+    list: () => request<InboxItem[]>("/api/inbox"),
+    create: (content) =>
+      request<InboxItem>("/api/inbox", jsonBody("POST", { content })),
+    remove: async (id) => {
+      await request(`/api/inbox?id=${id}`, { method: "DELETE" });
+    },
+    convert: (id, target) =>
+      request<{ target: InboxTarget; id: number; title: string }>(
+        "/api/inbox/convert",
+        jsonBody("POST", { id, target })
+      ),
+  },
+  ai: {
+    config: () => request<AIConfigView>("/api/ai/config"),
+    saveConfig: (input) =>
+      request<AIConfigView>("/api/ai/config", jsonBody("POST", input)),
+    breakdown: async (text) => {
+      const result = await request<{ tasks: AIBreakdownItem[] }>(
+        "/api/ai",
+        jsonBody("POST", { action: "breakdown", input: text })
+      );
+      return result.tasks;
+    },
+    note: async (action, content, language) => {
+      const result = await request<{ text: string }>(
+        "/api/ai",
+        jsonBody("POST", { action: "note", noteAction: action, content, language })
+      );
+      return result.text;
+    },
+    commitMessage: async (projectId) => {
+      const result = await request<{ text: string }>(
+        "/api/ai",
+        jsonBody("POST", { action: "commit", projectId })
+      );
+      return result.text;
+    },
+  },
+  feeds: {
+    get: () => request<FeedSnapshot>("/api/feeds"),
+    save: (sources) => request<FeedSnapshot>("/api/feeds", jsonBody("PUT", { sources })),
+  },
   search: (q, signal) =>
     request<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
   settings: {
@@ -247,6 +336,8 @@ export const httpAdapter: DataAdapter = {
     },
     importData: (mode, data) =>
       request<ImportResult>("/api/data/import", jsonBody("POST", { mode, data })),
+    syncBackup: (repoPath) =>
+      request<BackupSyncResult>("/api/data/sync", jsonBody("POST", { repoPath })),
   },
   bootstrap: async () => {
     const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([

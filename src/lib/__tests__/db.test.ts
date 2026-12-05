@@ -78,7 +78,7 @@ describe("数据库初始化与增量迁移", () => {
     const { getDb } = await import("@/lib/db");
     const db = getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.pragma("user_version", { simple: true })).toBe(4);
 
     const objects = (
       db.prepare("SELECT name, type FROM sqlite_master").all() as {
@@ -110,7 +110,7 @@ describe("数据库初始化与增量迁移", () => {
     const reopened = await import("@/lib/db");
     const db = reopened.getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.pragma("user_version", { simple: true })).toBe(4);
     expect(reopened.dbService.bookmarks.getAll()).toHaveLength(bookmarkCount);
     expect(reopened.dbService.notes.getAll()).toHaveLength(noteCount);
   });
@@ -123,7 +123,7 @@ describe("数据库初始化与增量迁移", () => {
     const { getDb, dbService } = await import("@/lib/db");
     const db = getDb();
 
-    expect(db.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.pragma("user_version", { simple: true })).toBe(4);
     const tables = (
       db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
         name: string;
@@ -232,5 +232,85 @@ describe("备份导入导出", () => {
     dbService.settings.set("theme", "system");
 
     expect(dbService.settings.getAll()).toMatchObject({ theme: "system" });
+  });
+});
+
+describe("专注记录与推进统计", () => {
+  it("记录专注后累加到任务，并按天汇总", async () => {
+    const { dbService } = await import("@/lib/db");
+    const task = dbService.tasks.create({ title: "专注任务" });
+
+    dbService.focus.record(task.id, 1500);
+    dbService.focus.record(task.id, 300);
+
+    expect(dbService.tasks.getAll().find((item) => item.id === task.id)?.focus_seconds).toBe(1800);
+
+    const today = new Date();
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(
+      today.getDate()
+    ).padStart(2, "0")}`;
+    const stats = dbService.focus.stats(7);
+    expect(stats.find((item) => item.date === key)?.focusSeconds).toBe(1800);
+  });
+
+  it("非法专注时长直接拒绝", async () => {
+    const { dbService } = await import("@/lib/db");
+    expect(() => dbService.focus.record(null, 0)).toThrow("专注时长不合法");
+    expect(() => dbService.focus.record(null, -10)).toThrow("专注时长不合法");
+  });
+
+  it("任务完成时写入 completed_at，回退状态时清空", async () => {
+    const { dbService } = await import("@/lib/db");
+    const task = dbService.tasks.create({ title: "完成任务" });
+
+    dbService.tasks.update(task.id, { status: "done" });
+    const done = dbService.tasks.getAll().find((item) => item.id === task.id);
+    expect(done?.completed_at).toBeTruthy();
+
+    dbService.tasks.update(task.id, { status: "in_progress" });
+    const reverted = dbService.tasks.getAll().find((item) => item.id === task.id);
+    expect(reverted?.completed_at).toBeNull();
+
+    dbService.tasks.update(task.id, { status: "done" });
+    const again = dbService.tasks.getAll().find((item) => item.id === task.id);
+    expect(again?.completed_at).toBeTruthy();
+  });
+});
+
+describe("快速收件箱", () => {
+  it("创建、读取、删除", async () => {
+    const { dbService } = await import("@/lib/db");
+    const item = dbService.inbox.create("https://example.com/doc", "link");
+
+    expect(dbService.inbox.get(item.id)).toMatchObject({
+      content: "https://example.com/doc",
+      kind: "link",
+    });
+    expect(dbService.inbox.getAll()).toHaveLength(1);
+
+    dbService.inbox.delete(item.id);
+    expect(dbService.inbox.get(item.id)).toBeUndefined();
+  });
+
+  it("转换为任务后从收件箱移除", async () => {
+    const { dbService } = await import("@/lib/db");
+    const { convertInboxItem } = await import("@/lib/inbox");
+    const item = dbService.inbox.create("修复登录页的边界问题", "text");
+
+    const conversion = convertInboxItem(item, "task");
+
+    expect(conversion.target).toBe("task");
+    expect(dbService.tasks.getAll().some((task) => task.id === conversion.id)).toBe(true);
+    expect(dbService.inbox.get(item.id)).toBeUndefined();
+  });
+
+  it("没有链接的条目不能转成书签", async () => {
+    const { dbService } = await import("@/lib/db");
+    const { convertInboxItem } = await import("@/lib/inbox");
+    const item = dbService.inbox.create("一段没有链接的文本", "text");
+
+    expect(() => convertInboxItem(item, "bookmark")).toThrow("没有可识别的链接");
+    // 转换失败时保留原条目
+    expect(dbService.inbox.get(item.id)).toBeTruthy();
   });
 });

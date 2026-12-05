@@ -8,6 +8,7 @@ import {
   Trash2,
   GripVertical,
   Clock,
+  Timer,
 } from "lucide-react";
 import {
   DndContext,
@@ -27,6 +28,11 @@ import {
   TaskPriority,
   TaskStatus,
 } from "@/types/workbench";
+import {
+  formatFocusDuration,
+  startFocus,
+  useFocusTimer,
+} from "@/lib/hooks/useFocusTimer";
 
 interface KanbanViewProps {
   tasks: Task[];
@@ -57,10 +63,14 @@ function dueLabel(task: Task): { text: string; tone: string } | null {
 
 function SortableTaskCard({
   task,
+  focusTaskId,
+  onStartFocus,
   onDelete,
   onOpenDetail,
 }: {
   task: Task;
+  focusTaskId: number | null;
+  onStartFocus: (task: Task) => void;
   onDelete: (id: number) => void;
   onOpenDetail?: (item: DetailItem) => void;
 }) {
@@ -148,6 +158,29 @@ function SortableTaskCard({
                 #{tag.trim()}
               </span>
             ))}
+
+          {task.focus_seconds ? (
+            <span className="text-[10px] inline-flex items-center gap-1 text-emerald-300/80">
+              <Timer className="w-3 h-3" />
+              已专注 {formatFocusDuration(task.focus_seconds)}
+            </span>
+          ) : null}
+
+          <button
+            onClick={(event) => {
+              event.stopPropagation();
+              onStartFocus(task);
+            }}
+            title="开始 25 分钟专注"
+            className={`ml-auto text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 active:scale-95 transition-all ${
+              focusTaskId === task.id
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse"
+                : "bg-surface-2 text-fg-subtle hover:text-emerald-300 border-line-subtle hover:border-emerald-500/40"
+            }`}
+          >
+            <Timer className="w-3 h-3" />
+            {focusTaskId === task.id ? "专注中" : "专注"}
+          </button>
         </div>
       </div>
     </div>
@@ -157,11 +190,15 @@ function SortableTaskCard({
 function KanbanColumn({
   column,
   tasks,
+  focusTaskId,
+  onStartFocus,
   onDelete,
   onOpenDetail,
 }: {
   column: (typeof COLUMNS)[number];
   tasks: Task[];
+  focusTaskId: number | null;
+  onStartFocus: (task: Task) => void;
   onDelete: (id: number) => void;
   onOpenDetail?: (item: DetailItem) => void;
 }) {
@@ -201,6 +238,8 @@ function KanbanColumn({
               <SortableTaskCard
                 key={task.id}
                 task={task}
+                focusTaskId={focusTaskId}
+                onStartFocus={onStartFocus}
                 onDelete={onDelete}
                 onOpenDetail={onOpenDetail}
               />
@@ -225,6 +264,7 @@ export function KanbanView({
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [tags, setTags] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const focus = useFocusTimer();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -293,6 +333,8 @@ export function KanbanView({
               key={column.id}
               column={column}
               tasks={tasks.filter((task) => task.status === column.id)}
+              focusTaskId={focus.taskId}
+              onStartFocus={(task) => startFocus(task, 25)}
               onDelete={onDeleteTask}
               onOpenDetail={onOpenDetail}
             />

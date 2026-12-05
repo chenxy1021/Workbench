@@ -14,6 +14,7 @@ import {
   Sparkles,
   ClipboardPaste,
   CornerDownLeft,
+  Inbox,
 } from "lucide-react";
 import {
   Bookmark,
@@ -266,6 +267,47 @@ export function CommandPalette({
       if (a.title.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q)) {
         searchResults.push(a);
       }
+    });
+
+    // 一句话工作流：AI 拆解任务 / 快速收进收件箱
+    searchResults.push({
+      id: "ai-breakdown",
+      title: `AI 拆解为任务：${trimmed.slice(0, 32)}`,
+      subtitle: "调用已配置的模型，生成多条带优先级的 Kanban 任务",
+      icon: <Sparkles className="w-4 h-4 text-violet-400" />,
+      action: () => {
+        void (async () => {
+          try {
+            const items = await getDataAdapter().ai.breakdown(trimmed);
+            for (const item of items) {
+              await onAddTask({
+                title: item.title,
+                description: item.description,
+                priority: item.priority,
+                status: "todo",
+              });
+            }
+            onNotify?.(`AI 已生成 ${items.length} 条任务`);
+          } catch (error) {
+            onNotify?.(error instanceof Error ? error.message : "AI 拆解失败", "error");
+          }
+        })();
+      },
+    });
+
+    searchResults.push({
+      id: "inbox-capture",
+      title: `收进收件箱：${trimmed.slice(0, 32)}`,
+      subtitle: "自动识别链接 / 代码 / 文本，稍后再归档",
+      icon: <Inbox className="w-4 h-4 text-amber-400" />,
+      action: () => {
+        void getDataAdapter()
+          .inbox.create(trimmed)
+          .then(() => onNotify?.("已收进收件箱"))
+          .catch((error: unknown) =>
+            onNotify?.(error instanceof Error ? error.message : "收进收件箱失败", "error")
+          );
+      },
     });
 
     const remoteFresh = remote && remote.q === trimmed ? remote : null;

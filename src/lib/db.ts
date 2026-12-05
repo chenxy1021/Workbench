@@ -2,7 +2,16 @@ import Database from "better-sqlite3";
 import path from "path";
 import fs from "fs";
 import { NextResponse } from "next/server";
-import { Bookmark, Task, Note, Project, AIPrompt, ApiResponse } from "@/types/workbench";
+import {
+  AIPrompt,
+  ApiResponse,
+  Bookmark,
+  FocusDay,
+  InboxItem,
+  Note,
+  Project,
+  Task,
+} from "@/types/workbench";
 
 const dbPath = process.env.WORKBENCH_DB_PATH
   ? path.resolve(process.env.WORKBENCH_DB_PATH)
@@ -99,6 +108,9 @@ export const dbService = {
       const db = getDb();
       const stmt = db.prepare("INSERT INTO tasks (title, description, status, priority, tags, due_date) VALUES (?, ?, ?, ?, ?, ?)");
       const res = stmt.run(data.title, data.description || "", data.status || "todo", data.priority || "medium", data.tags || "", data.due_date || null);
+      if ((data.status || "todo") === "done") {
+        db.prepare("UPDATE tasks SET completed_at = CURRENT_TIMESTAMP WHERE id = ?").run(res.lastInsertRowid);
+      }
       return db.prepare("SELECT * FROM tasks WHERE id = ?").get(res.lastInsertRowid) as Task;
     },
     update(id: number, data: Partial<Task>): Task | undefined {
@@ -115,10 +127,16 @@ export const dbService = {
       ];
       const entries = fields.filter((field) => data[field] !== undefined);
       if (entries.length > 0) {
-        const assignments = entries.map((field) => `${field} = ?`).join(", ");
+        const assignments = entries.map((field) => `${field} = ?`);
         const values = entries.map((field) => data[field]);
+        // 首次完成时记录时间，回退到非 done 时清空，热力图才不会重复计数
+        if (data.status === "done") {
+          assignments.push("completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)");
+        } else if (data.status !== undefined) {
+          assignments.push("completed_at = NULL");
+        }
         db.prepare(
-          `UPDATE tasks SET ${assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+          `UPDATE tasks SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
         ).run(...values, id);
       }
       return db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as Task;
@@ -206,6 +224,92 @@ export const dbService = {
            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`
         )
         .run(key, value);
+    },
+  },
+
+  focus: {
+    /** 记录一次专注；taskId 存在时同步累加到 tasks.focus_seconds */
+    record(taskId: number | null, seconds: number) {
+      const value = Math.round(seconds);
+      if (!Number.isFinite(value) || value <= 0) {
+        throw new Error("专注时长不合法");
+      }
+      const db = getDb();
+      const run = db.transaction(() => {
+        db.prepare("INSERT INTO focus_sessions (task_id, seconds) VALUES (?, ?)").run(
+          taskId,
+          value
+        );
+        if (taskId) {
+          db.prepare(
+            "UPDATE tasks SET focus_seconds = COALESCE(focus_seconds, 0) + ? WHERE id = ?"
+          ).run(value, taskId);
+        }
+      });
+      run();
+    },
+
+    /** 最近 N 天的专注秒数与完成任务数，只返回有数据的日期 */
+    stats(days = 84): FocusDay[] {
+      const span = Math.min(Math.max(Math.trunc(days), 1), 366);
+      const lookback = `-${span - 1} days`;
+      const db = getDb();
+
+      const focusRows = db
+        .prepare(
+          `SELECT date(created_at, 'localtime') AS day, SUM(seconds) AS seconds
+           FROM focus_sessions
+           WHERE date(created_at, 'localtime') >= date('now', 'localtime', ?)
+           GROUP BY day`
+        )
+        .all(lookback) as { day: string; seconds: number }[];
+
+      const doneRows = db
+        .prepare(
+          `SELECT date(completed_at, 'localtime') AS day, COUNT(*) AS count
+           FROM tasks
+           WHERE status = 'done' AND completed_at IS NOT NULL
+             AND date(completed_at, 'localtime') >= date('now', 'localtime', ?)
+           GROUP BY day`
+        )
+        .all(lookback) as { day: string; count: number }[];
+
+      const byDay = new Map<string, FocusDay>();
+      const ensure = (date: string): FocusDay => {
+        const existing = byDay.get(date);
+        if (existing) return existing;
+        const created = { date, focusSeconds: 0, completedTasks: 0 };
+        byDay.set(date, created);
+        return created;
+      };
+
+      for (const row of focusRows) ensure(row.day).focusSeconds = row.seconds || 0;
+      for (const row of doneRows) ensure(row.day).completedTasks = row.count || 0;
+
+      return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+    },
+  },
+
+  inbox: {
+    getAll(): InboxItem[] {
+      return getDb()
+        .prepare("SELECT * FROM inbox_items ORDER BY id DESC")
+        .all() as InboxItem[];
+    },
+    get(id: number): InboxItem | undefined {
+      return getDb().prepare("SELECT * FROM inbox_items WHERE id = ?").get(id) as
+        | InboxItem
+        | undefined;
+    },
+    create(content: string, kind: string): InboxItem {
+      const db = getDb();
+      const res = db
+        .prepare("INSERT INTO inbox_items (content, kind) VALUES (?, ?)")
+        .run(content, kind);
+      return db.prepare("SELECT * FROM inbox_items WHERE id = ?").get(res.lastInsertRowid) as InboxItem;
+    },
+    delete(id: number) {
+      getDb().prepare("DELETE FROM inbox_items WHERE id = ?").run(id);
     },
   },
 
@@ -383,6 +487,33 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
+  },
+  // v4: 专注计时 / 推进热力图 / 快速收件箱
+  (db) => {
+    db.exec(`
+      ALTER TABLE tasks ADD COLUMN completed_at TEXT;
+      ALTER TABLE tasks ADD COLUMN focus_seconds INTEGER DEFAULT 0;
+
+      CREATE TABLE IF NOT EXISTS focus_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER,
+        seconds INTEGER NOT NULL,
+        started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_focus_sessions_created_at ON focus_sessions(created_at);
+
+      CREATE TABLE IF NOT EXISTS inbox_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        content TEXT NOT NULL,
+        kind TEXT DEFAULT 'text',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    // 老库里已完成的任务用 updated_at 回填完成时间
+    db.exec(
+      "UPDATE tasks SET completed_at = updated_at WHERE status = 'done' AND completed_at IS NULL"
+    );
   },
 ];
 

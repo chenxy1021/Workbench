@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Search, Cpu, HardDrive, Maximize2, Minimize2, RefreshCw } from "lucide-react";
+import { Search, Cpu, HardDrive, Maximize2, Minimize2, RefreshCw, Timer, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useSystemStats } from "@/lib/hooks/useSystemStats";
+import { finishFocus, formatClock, useFocusTimer } from "@/lib/hooks/useFocusTimer";
 
 interface TopBarProps {
   onOpenCommand: () => void;
@@ -12,8 +13,9 @@ interface TopBarProps {
 }
 
 export function TopBar({ onOpenCommand, onRefresh, isRefreshing }: TopBarProps) {
-  // 顶栏只订阅系统指标，不参与业务数据的重渲染
+  // 顶栏只订阅系统指标与专注计时器，不参与业务数据的重渲染
   const systemStats = useSystemStats();
+  const focus = useFocusTimer();
   const [currentTime, setCurrentTime] = useState("");
   const [currentDate, setCurrentDate] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -98,6 +100,23 @@ export function TopBar({ onOpenCommand, onRefresh, isRefreshing }: TopBarProps) 
 
         {/* Right: Metrics + Clock + Tools */}
         <div className="flex items-center gap-3">
+          {focus.active && (
+            <button
+              onClick={() => void finishFocus()}
+              title={`结束「${focus.taskTitle}」的专注并记录`}
+              className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 active:scale-95 transition-all"
+            >
+              <Timer className="w-3.5 h-3.5 animate-pulse" />
+              <span className="num-tabular text-xs font-semibold">
+                {formatClock(focus.remainingSeconds)}
+              </span>
+              <span className="hidden xl:inline text-[10px] text-emerald-200/70 max-w-[110px] truncate">
+                {focus.taskTitle}
+              </span>
+              <X className="w-3 h-3 opacity-70" />
+            </button>
+          )}
+
           {systemStats && (
             <div className="hidden lg:flex items-center gap-2">
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-1 border border-line-subtle text-xs">

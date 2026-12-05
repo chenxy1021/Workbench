@@ -22,6 +22,10 @@ export interface Task {
   priority: TaskPriority;
   tags: string;
   due_date?: string | null;
+  /** 状态首次变为 done 的时间，用于推进热力图 */
+  completed_at?: string | null;
+  /** 累计专注秒数 */
+  focus_seconds?: number;
   created_at: string;
   updated_at: string;
 }
@@ -154,7 +158,10 @@ export type DashboardWidgetId =
   | "note"
   | "projects"
   | "ports"
-  | "agents";
+  | "agents"
+  | "heatmap"
+  | "inbox"
+  | "feeds";
 
 /** 本机正在监听的一个端口（开发服务器雷达） */
 export interface ListeningPort {
@@ -198,6 +205,73 @@ export interface ProjectScriptsPayload {
   projectId: number;
   name: string;
   scripts: ProjectScript[];
+}
+
+/** 一天的推进数据：专注时长 + 完成任务数 */
+export interface FocusDay {
+  /** YYYY-MM-DD（本地时区） */
+  date: string;
+  focusSeconds: number;
+  completedTasks: number;
+}
+
+export type InboxKind = "link" | "code" | "text";
+
+export interface InboxItem {
+  id: number;
+  content: string;
+  kind: InboxKind;
+  created_at: string;
+}
+
+export type InboxTarget = "bookmark" | "note" | "task";
+
+export type AIProvider = "openai" | "anthropic" | "ollama";
+
+/** 返回给前端的 AI 配置摘要，密钥只暴露是否存在 */
+export interface AIConfigView {
+  provider: AIProvider;
+  baseUrl: string;
+  model: string;
+  hasKey: boolean;
+}
+
+export interface AIBreakdownItem {
+  title: string;
+  description?: string;
+  priority?: TaskPriority;
+}
+
+export type FeedSourceType = "rss" | "github";
+
+export interface FeedSource {
+  id: string;
+  type: FeedSourceType;
+  label: string;
+  url: string;
+}
+
+export interface FeedItem {
+  id: string;
+  title: string;
+  link: string;
+  source: string;
+  publishedAt?: string;
+}
+
+export interface FeedSnapshot {
+  sources: FeedSource[];
+  items: FeedItem[];
+  fetchedAt: string;
+  /** 单个订阅源抓取失败时的提示，不影响其它源 */
+  errors?: string[];
+}
+
+export interface BackupSyncResult {
+  file: string;
+  changed: boolean;
+  commit?: string;
+  pushed: boolean;
 }
 
 export interface DashboardLayout {

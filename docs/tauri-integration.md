@@ -70,6 +70,20 @@ src/lib/data-adapter.ts
 | `data.exportMarkdown()` | `export_markdown` | — | `string` |
 | `data.saveExport(format)` | `save_export` | `{ format: "json" \| "markdown" }` | `boolean`（`false` = 用户取消保存） |
 | `data.importData(mode, data)` | `import_data` | `{ mode, data }` | `ImportResult` |
+| `data.syncBackup(repoPath)` | `sync_backup` | `{ repoPath }` | `BackupSyncResult` |
+| `focus.record(taskId, seconds)` | `record_focus` | `{ taskId: number \| null, seconds }` | `null` |
+| `focus.stats(days?)` | `focus_stats` | `{ days }` | `FocusDay[]` |
+| `inbox.list()` | `list_inbox` | — | `InboxItem[]` |
+| `inbox.create(content)` | `create_inbox` | `{ content }` | `InboxItem` |
+| `inbox.remove(id)` | `delete_inbox` | `{ id }` | `null` |
+| `inbox.convert(id, target)` | `convert_inbox` | `{ id, target: "bookmark" \| "note" \| "task" }` | `{ target, id, title }` |
+| `ai.config()` | `get_ai_config` | — | `AIConfigView`（Key 只以 `hasKey` 布尔值返回） |
+| `ai.saveConfig(input)` | `save_ai_config` | `{ input }` | `AIConfigView` |
+| `ai.breakdown(text)` | `ai_breakdown` | `{ input }` | `{ tasks: AIBreakdownItem[] }` |
+| `ai.note(action, content, language?)` | `ai_note` | `{ noteAction, content, language }` | `{ text }` |
+| `ai.commitMessage(projectId)` | `ai_commit_message` | `{ projectId }` | `{ text }` |
+| `feeds.get()` | `get_feeds` | — | `FeedSnapshot` |
+| `feeds.save(sources)` | `save_feeds` | `{ sources }` | `FeedSnapshot` |
 
 > `bootstrap()` 没有单独的 Command：Web 端并行请求 5 个 list 接口，Tauri 端即并行调用 `list_bookmarks`、`list_tasks`、`list_notes`、`list_projects`、`list_prompts` 后按领域聚合。
 
@@ -88,6 +102,11 @@ src/lib/data-adapter.ts
 | `src/lib/ports.ts`（`lsof`） | 解析 `lsof -nP -iTCP -sTCP:LISTEN -F pcn`；kill 前校验 PID 仍在监听且不是本进程 |
 | `src/lib/project-scripts.ts` | 读取 `package.json` / `Makefile` / `Cargo.toml`；启动时用 `Command` 打开 Terminal，脚本名必须来自解析结果 |
 | `src/lib/agent-cli.ts`（`which` / `--version`） | 用 `which` + `--version` 探测，配置项只做文件存在性判断，不读取内容 |
+| `src/lib/focus-heatmap.ts` + `focus_sessions` 表 | 同一个 SQLite 文件；`record_focus` 单事务写入会话并累加 `tasks.focus_seconds`，`focus_stats` 按本地日期聚合 |
+| `src/lib/inbox.ts` + `inbox_items` 表 | 同一套建表与转换逻辑；转换需先创建目标实体再删除收件箱条目，失败时保留原条目 |
+| `src/lib/ai.ts`（`fetch` 各厂商接口） | `reqwest`；OpenAI / Ollama 走 `/chat/completions`，Anthropic 走 `/v1/messages`；Key 存入 settings，读取接口只返回 `hasKey` |
+| `src/lib/feeds.ts`（RSS / GitHub releases） | `reqwest` 抓取并复用同一套正则解析；单源失败只记录错误，10 分钟内可缓存 |
+| `src/lib/backup-sync.ts` | `git add/commit/push` 仅针对 `workbench-backup.json`，不得带入仓库其它改动 |
 | `src/app/api/search`（FTS5 trigram） | 同一个 SQLite 文件里执行同样的 `MATCH` 查询；trigram 分词在 rusqlite 下同样可用 |
 | `src/app/api/data/*`（`src/lib/backup.ts`） | 事务内批量插入；序列化用 `serde_json`，Markdown 拼接复用同一份模板 |
 | `src/app/page.tsx` 服务端直出 | Tauri 无 Node 进程，首屏改为客户端 shell：入口传 `initialData={null}`，`useWorkbench` 在挂载后调用 `DataAdapter.bootstrap()` 拉全量数据（期间 `isBootstrapping` 为 true），或由 `main.rs` 启动时预热并缓存 |
@@ -252,3 +271,6 @@ pnpm tauri build         # 产出 .app / .dmg
 - 路径参数只接受绝对路径或 `~` 开头，Rust 侧展开后再使用，禁止 `..` 逃逸到敏感目录。
 - `tauri.conf.json` 的 capability 只开放 `core:default` 与必要的 shell/open 权限，不要整包开放 `shell:allow-execute`。
 - `system_stats`、`search`、`export_data` 均为只读；导入类命令必须走单事务，失败回滚。
+- `get_ai_config` 永远不能回传 API Key 明文，只能返回 `hasKey`；`save_ai_config` 收到空 Key 时保留旧值。
+- `sync_backup` 只 `git add` / `commit` 备份文件，推送失败时返回已生成的提交号，不能静默丢弃本地提交。
+- `ai_*` 命令由 Rust 侧直接请求厂商接口，渲染进程不接触 Key；请求超时与响应长度需要设上限。

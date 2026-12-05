@@ -10,6 +10,7 @@ import { useTasks } from "./hooks/useTasks";
 import { useNotes } from "./hooks/useNotes";
 import { usePrompts } from "./hooks/usePrompts";
 import { useProjects } from "./hooks/useProjects";
+import { setFocusRecordedHandler } from "./hooks/useFocusTimer";
 
 /**
  * 工作台的组合 Hook。
@@ -32,6 +33,14 @@ export function useWorkbench(initialData: WorkbenchInitialData | null) {
   const { reload: reloadProjects, replace: replaceProjects } = projectsApi;
   const { reload: reloadPrompts, replace: replacePrompts } = promptsApi;
   const { prompts } = promptsApi;
+
+  // 专注结束后刷新任务列表，让卡片上的累计时长立即更新
+  useEffect(() => {
+    setFocusRecordedHandler(() => {
+      void reloadTasks();
+    });
+    return () => setFocusRecordedHandler(null);
+  }, [reloadTasks]);
 
   /**
    * 首屏数据兜底：Web 端由服务端直出 initialData 对象；

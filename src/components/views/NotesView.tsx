@@ -14,9 +14,12 @@ import {
   Code2,
   FileText,
   PanelRight,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 import { Note, NewNoteInput, DetailItem } from "@/types/workbench";
 import { MarkdownContent } from "@/components/MarkdownContent";
+import { getDataAdapter } from "@/lib/data-adapter";
 
 interface NotesViewProps {
   notes: Note[];
@@ -46,8 +49,34 @@ export function NotesView({
   const [newCategory, setNewCategory] = useState("速记");
   const [isSnippet, setIsSnippet] = useState(false);
   const [newLanguage, setNewLanguage] = useState("bash");
+  const [aiBusy, setAiBusy] = useState<"explain" | "comment" | "convert" | null>(null);
+  const [aiOutput, setAiOutput] = useState<{ label: string; text: string } | null>(null);
+  const [convertLanguage, setConvertLanguage] = useState("TypeScript");
 
   const selectedNote = notes.find((n) => n.id === selectedNoteId) || notes[0];
+
+  const runNoteAI = async (action: "explain" | "comment" | "convert") => {
+    if (!selectedNote || aiBusy) return;
+    setAiBusy(action);
+    try {
+      const text = await getDataAdapter().ai.note(
+        action,
+        selectedNote.content,
+        action === "convert" ? convertLanguage : undefined
+      );
+      setAiOutput({
+        label: action === "explain" ? "代码解释" : action === "comment" ? "注释版本" : `转换为 ${convertLanguage}`,
+        text,
+      });
+    } catch (error) {
+      setAiOutput({
+        label: "AI 调用失败",
+        text: error instanceof Error ? error.message : "请先在「工作区 → 设置」配置 AI 服务",
+      });
+    } finally {
+      setAiBusy(null);
+    }
+  };
 
   const filteredNotes = notes.filter((n) => {
     if (filterType === "snippets" && n.is_snippet !== 1) return false;
@@ -291,6 +320,68 @@ export function NotesView({
                   </button>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  onClick={() => void runNoteAI("explain")}
+                  disabled={aiBusy !== null}
+                  className="px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 text-[10px] font-medium active:scale-95 transition-all inline-flex items-center gap-1 disabled:opacity-60"
+                >
+                  {aiBusy === "explain" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  AI 解释
+                </button>
+                <button
+                  onClick={() => void runNoteAI("comment")}
+                  disabled={aiBusy !== null}
+                  className="px-2.5 py-1 rounded-lg bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong border border-line-subtle text-[10px] font-medium active:scale-95 transition-all inline-flex items-center gap-1 disabled:opacity-60"
+                >
+                  {aiBusy === "comment" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Code2 className="w-3 h-3" />}
+                  AI 加注释
+                </button>
+                <select
+                  value={convertLanguage}
+                  onChange={(event) => setConvertLanguage(event.target.value)}
+                  className="px-2 py-1 rounded-lg bg-surface-1 border border-line-subtle text-[10px] text-fg-muted outline-none"
+                >
+                  <option value="TypeScript">TypeScript</option>
+                  <option value="Python">Python</option>
+                  <option value="Go">Go</option>
+                  <option value="Rust">Rust</option>
+                </select>
+                <button
+                  onClick={() => void runNoteAI("convert")}
+                  disabled={aiBusy !== null}
+                  className="px-2.5 py-1 rounded-lg bg-surface-1 hover:bg-surface-3 text-fg-muted hover:text-fg-strong border border-line-subtle text-[10px] font-medium active:scale-95 transition-all inline-flex items-center gap-1 disabled:opacity-60"
+                >
+                  {aiBusy === "convert" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  AI 转换
+                </button>
+              </div>
+
+              {aiOutput && (
+                <div className="p-3 rounded-xl bg-violet-500/5 border border-violet-500/20 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] text-violet-300">
+                    <span>{aiOutput.label}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => navigator.clipboard.writeText(aiOutput.text)}
+                        className="hover:text-fg-strong transition-colors"
+                      >
+                        复制
+                      </button>
+                      <button
+                        onClick={() => setAiOutput(null)}
+                        className="hover:text-fg-strong transition-colors"
+                      >
+                        关闭
+                      </button>
+                    </div>
+                  </div>
+                  <pre className="text-[11px] text-fg whitespace-pre-wrap leading-relaxed max-h-44 overflow-y-auto font-mono">
+                    {aiOutput.text}
+                  </pre>
+                </div>
+              )}
 
               <div className="flex-1 p-4 rounded-2xl bg-code border border-line-subtle overflow-y-auto max-h-[420px]">
                 {selectedNote.is_snippet === 1 ? (

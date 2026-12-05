@@ -12,6 +12,7 @@
 - ⌨️ **全局快捷启动器 (Cmd + K)**：随时按 `⌘ + K` 唤出 Spotlight 风格弹窗，全键盘检索书签、代码片段、待办事项与本地工程。
 - 🧭 **快捷启动台与书签库**：分类归档高频网站，支持点击热度统计、一键添加与移除。
 - 📋 **可视化待办看板 (Kanban)**：三栏流转（待办 / 进行中 / 已完成），支持紧急/高优先级与自定义标签。
+- ⏱️ **专注计时与推进热力图**：任务卡一键开始 25 分钟专注，TopBar 显示极简倒计时胶囊，结束后专注时长自动累加到任务；仪表盘提供 GitHub 风格 12 周热力图，把专注记录与完成任务数合并着色。
 - 📝 **速记与代码备忘 (Notes & Snippets)**：Markdown 速记预览，支持 Shell / TypeScript / Python 等代码一键复制与顶置。
 - 💻 **本地工程与 AI 工作区**：
   - 自动检测本地目录存在状态。
@@ -21,6 +22,14 @@
   - **本地端口雷达**：扫描正在监听的开发端口（3000 / 5173 / 8080 等），展示进程与 PID，支持浏览器打开、一键终止；工作目录命中工程时在卡片上亮起运行中状态。
   - 精选 AI Prompt 模板库（严谨代码审查、类型推导、文案润色），支持自定义添加与一键复制；打包工程上下文时支持 `{{context}}` / `{{branch}}` / `{{commits}}` / `{{tree}}` / `{{diff}}` 变量。
 - 🤖 **本地 Agent CLI 状态**：检测 Claude Code / Codex / Gemini / Cursor Agent / Aider / Ollama 的安装、可执行与登录配置状态，只读探测，不读取密钥。
+- 🧠 **BYOK AI 微动作**：
+  - 支持 OpenAI / Anthropic / 本地 Ollama 三类接口，Key 只保存在本地 SQLite，接口仅返回 `hasKey` 布尔值。
+  - `⌘K` 输入一句话自动拆解为多条带优先级的看板任务，或直接收进收件箱。
+  - 速记与代码片段一键解释、加注释、转换语言（TypeScript / Python / Go / Rust）。
+  - 针对工程未提交的 `git diff` 生成规范 Commit Message。
+- 📥 **快速收件箱 (Quick Inbox)**：随手丢入链接、代码或文字，自动识别类型，一键转成书签 / 笔记 / 任务。
+- 📡 **信息流小组件**：订阅 RSS / Atom 或 GitHub Releases，仪表盘聚合展示、单源失败隔离、10 分钟缓存。
+- ☁️ **一键 Git 备份同步**：把全部业务数据导出为 `workbench-backup.json` 写入指定本地 Git 仓库，自动 commit 并 push；只提交备份文件，不夹带仓库其它改动。
 - 🗄️ **嵌入式 SQLite 持久化**：数据本地保存在 `data/workbench.sqlite`，单文件轻量可靠，毫秒级响应。
 
 ---
@@ -36,11 +45,14 @@ pnpm install
 # 启动开发服务器（默认 http://localhost:3000）
 pnpm dev
 
-# 代码检查 / 生产构建 / 生产启动
+# 单测 / 代码检查 / 生产构建 / 生产启动
+pnpm test
 pnpm lint
 pnpm build
 pnpm start
 ```
+
+CI 在 `.github/workflows/ci.yml`：Node 22 + pnpm，依次执行 `pnpm test`、`pnpm lint`、`pnpm build`。
 
 浏览器访问：[http://localhost:3000](http://localhost:3000)
 
@@ -69,6 +81,11 @@ Workbench/
 │   │   │   │   ├── git/        # 本地 Git 仓库状态侦测
 │   │   │   │   └── scripts/    # 工程脚本解析与一键启动
 │   │   │   ├── prompts/        # AI Prompt 模板 CRUD
+│   │   │   ├── focus/          # 专注记录与推进统计
+│   │   │   ├── inbox/          # 快速收件箱与类型转换
+│   │   │   ├── ai/             # BYOK 配置与拆解 / 解释 / Commit Message
+│   │   │   ├── feeds/          # RSS / GitHub Releases 信息流
+│   │   │   ├── data/           # 导入、导出与 Git 备份同步
 │   │   │   └── system/         # 系统状态监控、端口雷达、Agent CLI 扫描
 │   │   ├── globals.css         # 苹果风毛玻璃与环境光晕样式
 │   │   ├── layout.tsx          # 根布局
@@ -96,6 +113,11 @@ Workbench/
 │   │   ├── ports.ts            # 本机端口雷达与工程目录匹配
 │   │   ├── project-scripts.ts  # package.json / Makefile / Cargo.toml 脚本
 │   │   ├── agent-cli.ts        # 本地 Agent CLI 安装 / 可执行 / 配置状态
+│   │   ├── focus-heatmap.ts    # GitHub 风格推进热力图网格
+│   │   ├── inbox.ts            # 收件箱类型识别与一键转换
+│   │   ├── ai.ts               # OpenAI / Anthropic / Ollama 调用与 Prompt
+│   │   ├── feeds.ts            # RSS / Atom 与 GitHub Releases 抓取
+│   │   ├── backup-sync.ts      # 备份写入本地 Git 仓库并推送
 │   │   ├── hooks/              # 按领域拆分的业务 hooks
 │   │   │   ├── useBookmarks.ts   # 书签增删改查
 │   │   │   ├── useTasks.ts       # 任务增删改查
@@ -106,11 +128,15 @@ Workbench/
 │   │   │   ├── usePorts.ts       # 端口雷达轮询
 │   │   │   ├── useAgentClis.ts   # Agent CLI 状态
 │   │   │   ├── useProjectScripts.ts # 工程脚本
+│   │   │   ├── useFocusTimer.ts  # 专注倒计时（全局共享状态）
+│   │   │   ├── useFocusStats.ts  # 推进统计
+│   │   │   ├── useInbox.ts       # 快速收件箱
+│   │   │   ├── useFeeds.ts       # 订阅源与信息流
 │   │   │   ├── useToast.ts       # 全局提示消息
 │   │   │   └── types.ts          # hooks 共享类型与错误文案
 │   │   ├── useTheme.ts         # 主题状态（localStorage + 系统偏好）
 │   │   ├── useWorkbench.ts     # 组合 hooks：首屏兜底与全部刷新
-│   │   └── __tests__/          # Vitest 单测（db / git / DataAdapter）
+│   │   └── __tests__/          # Vitest 单测（db / git / DataAdapter / ports / AI / feeds 等）
 │   └── types/
 │       └── workbench.ts        # 全局类型定义
 ├── scripts/

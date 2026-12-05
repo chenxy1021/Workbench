@@ -112,6 +112,63 @@ export const projectScriptRunSchema = z.object({
   script: requiredString("缺少脚本名称"),
 });
 
+export const focusRecordSchema = z.object({
+  taskId: z.coerce.number().int().positive().nullable().optional(),
+  seconds: z.coerce
+    .number({ error: "缺少专注时长" })
+    .int("专注时长必须为整数")
+    .positive("专注时长必须大于 0")
+    .max(24 * 3600, "单次专注时长过长"),
+});
+
+export const inboxCreateSchema = z.object({
+  content: requiredString("收件箱内容不能为空").max(20000, "内容过长"),
+});
+
+export const inboxConvertSchema = z.object({
+  id: idSchema,
+  target: z.enum(["bookmark", "note", "task"], "未知的转换目标"),
+});
+
+export const aiConfigSchema = z.object({
+  provider: z.enum(["openai", "anthropic", "ollama"], "未知的 AI 服务商"),
+  baseUrl: z.string().trim().max(500).optional(),
+  model: z.string().trim().max(120).optional(),
+  apiKey: z.string().max(500).optional(),
+});
+
+export const aiRunSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("breakdown"),
+    input: requiredString("请先输入要拆解的目标").max(4000, "输入过长"),
+  }),
+  z.object({
+    action: z.literal("note"),
+    noteAction: z.enum(["explain", "comment", "convert"], "未知的 AI 动作"),
+    content: requiredString("内容不能为空").max(20000, "内容过长"),
+    language: z.string().trim().max(40).optional(),
+  }),
+  z.object({
+    action: z.literal("commit"),
+    projectId: idSchema,
+  }),
+]);
+
+export const feedSourceSchema = z.object({
+  id: z.string().max(200).optional(),
+  type: z.enum(["rss", "github"], "未知的订阅类型"),
+  label: z.string().trim().min(1, "订阅源名称不能为空").max(80),
+  url: z.string().trim().url("订阅地址不合法").max(500),
+});
+
+export const feedsSaveSchema = z.object({
+  sources: z.array(feedSourceSchema).max(12),
+});
+
+export const backupSyncSchema = z.object({
+  repoPath: requiredString("缺少备份仓库路径").max(500),
+});
+
 export const settingPutSchema = z.object({
   key: z
     .string({ error: "缺少设置项" })

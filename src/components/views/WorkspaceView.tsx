@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   FolderGit2,
@@ -22,6 +22,10 @@ import {
   Download,
   Upload,
   Database,
+  Settings2,
+  Loader2,
+  Rss,
+  CloudUpload,
 } from "lucide-react";
 import {
   Project,
@@ -36,6 +40,8 @@ import {
 import { getDataAdapter } from "@/lib/data-adapter";
 import { usePorts } from "@/lib/hooks/usePorts";
 import { useProjectScripts } from "@/lib/hooks/useProjectScripts";
+import { useFeeds } from "@/lib/hooks/useFeeds";
+import { AIConfigView, FeedSourceType } from "@/types/workbench";
 
 type NotifyType = "success" | "error" | "info";
 
@@ -157,7 +163,9 @@ export function WorkspaceView({
   onRefreshAll,
   onNotify,
 }: WorkspaceViewProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"projects" | "prompts" | "data">("projects");
+  const [activeSubTab, setActiveSubTab] = useState<"projects" | "prompts" | "data" | "settings">(
+    "projects"
+  );
   const [isAddProjectOpen, setIsAddProjectOpen] = useState(false);
   const [isAddPromptOpen, setIsAddPromptOpen] = useState(false);
   const [copiedPromptId, setCopiedPromptId] = useState<number | null>(null);
@@ -167,6 +175,142 @@ export function WorkspaceView({
   const { ports } = usePorts();
   const { byProject: scriptsByProject } = useProjectScripts();
   const [runningScript, setRunningScript] = useState<string | null>(null);
+  const [commitBusyId, setCommitBusyId] = useState<number | null>(null);
+
+  const [aiConfig, setAiConfig] = useState<AIConfigView | null>(null);
+  const [aiProvider, setAiProvider] = useState<AIConfigView["provider"]>("openai");
+  const [aiBaseUrl, setAiBaseUrl] = useState("");
+  const [aiModel, setAiModel] = useState("");
+  const [aiApiKey, setAiApiKey] = useState("");
+  const [aiSaving, setAiSaving] = useState(false);
+
+  const feedsApi = useFeeds();
+  const [feedType, setFeedType] = useState<FeedSourceType>("rss");
+  const [feedLabel, setFeedLabel] = useState("");
+  const [feedUrl, setFeedUrl] = useState("");
+  const [feedSaving, setFeedSaving] = useState(false);
+
+  const [backupRepo, setBackupRepo] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupResult, setBackupResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [config, settings] = await Promise.all([
+          getDataAdapter().ai.config(),
+          getDataAdapter().settings.getAll(),
+        ]);
+        if (cancelled) return;
+        setAiConfig(config);
+        setAiProvider(config.provider);
+        setAiBaseUrl(config.baseUrl);
+        setAiModel(config.model);
+        setBackupRepo(settings["backup-repo"] ?? "");
+      } catch {
+        // 配置接口不可用时保持空表单
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const saveAiConfig = async () => {
+    setAiSaving(true);
+    try {
+      const saved = await getDataAdapter().ai.saveConfig({
+        provider: aiProvider,
+        baseUrl: aiBaseUrl,
+        model: aiModel,
+        ...(aiApiKey ? { apiKey: aiApiKey } : {}),
+      });
+      setAiConfig(saved);
+      setAiApiKey("");
+      notify("AI 配置已保存");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "保存 AI 配置失败", "error");
+    } finally {
+      setAiSaving(false);
+    }
+  };
+
+  const addFeedSource = async () => {
+    if (!feedLabel.trim() || !feedUrl.trim()) {
+      notify("请填写订阅名称和地址", "error");
+      return;
+    }
+    setFeedSaving(true);
+    try {
+      const current = feedsApi.snapshot?.sources ?? [];
+      const next = [
+        ...current,
+        {
+          id: `${feedType}:${feedUrl.trim()}`,
+          type: feedType,
+          label: feedLabel.trim(),
+          url: feedUrl.trim(),
+        },
+      ];
+      await feedsApi.save(next);
+      setFeedLabel("");
+      setFeedUrl("");
+      notify("订阅源已添加");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "添加订阅失败", "error");
+    } finally {
+      setFeedSaving(false);
+    }
+  };
+
+  const removeFeedSource = async (id: string) => {
+    const current = feedsApi.snapshot?.sources ?? [];
+    try {
+      await feedsApi.save(current.filter((source) => source.id !== id));
+      notify("订阅源已移除");
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "移除订阅失败", "error");
+    }
+  };
+
+  const syncBackup = async () => {
+    if (!backupRepo.trim()) {
+      notify("请先填写本地 Git 备份仓库路径", "error");
+      return;
+    }
+    setBackupBusy(true);
+    setBackupResult(null);
+    try {
+      await getDataAdapter().settings.set("backup-repo", backupRepo.trim());
+      const result = await getDataAdapter().data.syncBackup(backupRepo.trim());
+      setBackupResult(
+        result.changed
+          ? `已提交 ${result.commit ?? ""}${result.pushed ? " 并推送" : "（仓库未配置远端）"}`
+          : "数据无变化，无需提交"
+      );
+      notify("Git 备份同步完成");
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : "备份同步失败";
+      setBackupResult(message);
+      notify(message, "error");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const generateCommitMessage = async (proj: Project) => {
+    setCommitBusyId(proj.id);
+    try {
+      const text = await getDataAdapter().ai.commitMessage(proj.id);
+      await navigator.clipboard.writeText(text);
+      notify(`已生成并复制「${proj.name}」的 Commit Message`);
+    } catch (error) {
+      notify(error instanceof Error && error.message ? error.message : "生成 Commit Message 失败", "error");
+    } finally {
+      setCommitBusyId(null);
+    }
+  };
 
   const startScript = async (proj: Project, script: string) => {
     const key = `${proj.id}:${script}`;
@@ -357,6 +501,18 @@ export function WorkspaceView({
           <Database className="w-4 h-4 text-emerald-400" />
           <span>数据备份与导入</span>
         </button>
+
+        <button
+          onClick={() => setActiveSubTab("settings")}
+          className={`px-4 py-2 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-2 ${
+            activeSubTab === "settings"
+              ? "bg-surface-3 text-fg-strong border border-line-strong shadow-sm"
+              : "bg-surface-1 text-fg-muted hover:text-fg"
+          }`}
+        >
+          <Settings2 className="w-4 h-4 text-fg-muted" />
+          <span>设置与同步</span>
+        </button>
       </div>
 
       {/* Content Area */}
@@ -486,6 +642,20 @@ export function WorkspaceView({
                   </button>
                 )}
 
+                <button
+                  onClick={() => void generateCommitMessage(proj)}
+                  disabled={commitBusyId === proj.id}
+                  title="用已配置的 AI 读取未提交 diff，生成并复制 Commit Message"
+                  className="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {commitBusyId === proj.id ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3" />
+                  )}
+                  <span>AI Commit</span>
+                </button>
+
                 {onOpenDetail && (
                   <button
                     onClick={() => onOpenDetail({ kind: "project", item: proj })}
@@ -564,7 +734,7 @@ export function WorkspaceView({
             </motion.div>
           ))}
         </div>
-      ) : (
+      ) : activeSubTab === "data" ? (
         /* Data backup / import panel */
         <div className="glass-card rounded-3xl p-6 space-y-5 max-w-3xl">
           <div>
@@ -616,6 +786,185 @@ export function WorkspaceView({
           <div className="rounded-2xl bg-surface-1 border border-line-subtle p-4 text-[11px] text-fg-subtle leading-relaxed">
             提示：覆盖导入会清空当前的书签、任务、笔记、本地工程与提示词，再写入文件内容。导入前建议先导出一份
             JSON 备份。
+          </div>
+        </div>
+      ) : (
+        /* AI 配置 / 信息流 / Git 备份同步 */
+        <div className="space-y-4 max-w-3xl">
+          <div className="glass-card rounded-3xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-violet-400" />
+              <h3 className="text-sm font-semibold text-fg-strong">AI 服务</h3>
+              {aiConfig?.hasKey && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  已配置 Key
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-fg-muted leading-relaxed">
+              支持 OpenAI 兼容接口与本地 Ollama。密钥只保存在本机 SQLite，不会返回给页面；用于 ⌘K 任务拆解、笔记代码解释与 Commit Message。
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">服务商</label>
+                <select
+                  value={aiProvider}
+                  onChange={(event) => setAiProvider(event.target.value as AIConfigView["provider"])}
+                  className="w-full bg-surface-1 border border-line focus:border-violet-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+                >
+                  <option value="openai">OpenAI 兼容</option>
+                  <option value="anthropic">Anthropic Claude</option>
+                  <option value="ollama">本地 Ollama</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">模型</label>
+                <input
+                  type="text"
+                  value={aiModel}
+                  onChange={(event) => setAiModel(event.target.value)}
+                  placeholder="gpt-4o-mini / claude-sonnet-4-5 / llama3.2"
+                  className="w-full bg-surface-1 border border-line focus:border-violet-500 rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">Base URL</label>
+                <input
+                  type="text"
+                  value={aiBaseUrl}
+                  onChange={(event) => setAiBaseUrl(event.target.value)}
+                  placeholder="https://api.openai.com/v1 / http://127.0.0.1:11434/v1"
+                  className="w-full bg-surface-1 border border-line focus:border-violet-500 rounded-xl px-3 py-2 text-xs font-mono text-fg-strong outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-fg-muted mb-1.5">API Key</label>
+                <input
+                  type="password"
+                  value={aiApiKey}
+                  onChange={(event) => setAiApiKey(event.target.value)}
+                  placeholder={aiConfig?.hasKey ? "已保存，留空表示不修改" : "sk-…（Ollama 可留空）"}
+                  className="w-full bg-surface-1 border border-line focus:border-violet-500 rounded-xl px-3 py-2 text-xs font-mono text-fg-strong outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => void saveAiConfig()}
+                disabled={aiSaving}
+                className="px-3.5 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 text-violet-300 border border-violet-500/30 text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {aiSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                保存 AI 配置
+              </button>
+            </div>
+          </div>
+
+          <div className="glass-card rounded-3xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Rss className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-semibold text-fg-strong">信息流订阅</h3>
+              <span className="text-[10px] text-fg-subtle">
+                {feedsApi.snapshot?.items.length ?? 0} 条动态
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr_1.6fr_auto] gap-2">
+              <select
+                value={feedType}
+                onChange={(event) => setFeedType(event.target.value as FeedSourceType)}
+                className="bg-surface-1 border border-line rounded-xl px-2 py-2 text-xs text-fg-strong outline-none"
+              >
+                <option value="rss">RSS</option>
+                <option value="github">GitHub</option>
+              </select>
+              <input
+                value={feedLabel}
+                onChange={(event) => setFeedLabel(event.target.value)}
+                placeholder="名称，如 V2EX"
+                className="bg-surface-1 border border-line rounded-xl px-3 py-2 text-xs text-fg-strong outline-none"
+              />
+              <input
+                value={feedUrl}
+                onChange={(event) => setFeedUrl(event.target.value)}
+                placeholder="RSS 地址 或 https://github.com/owner/repo"
+                className="bg-surface-1 border border-line rounded-xl px-3 py-2 text-xs font-mono text-fg-strong outline-none"
+              />
+              <button
+                onClick={() => void addFeedSource()}
+                disabled={feedSaving}
+                className="px-3 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 border border-line-subtle text-xs text-fg font-medium active:scale-95 transition-all disabled:opacity-60"
+              >
+                添加
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {(feedsApi.snapshot?.sources ?? []).length === 0 ? (
+                <p className="text-[11px] text-fg-subtle">
+                  还没有订阅源。添加 RSS 或 GitHub 仓库后，仪表盘会出现「技术动态」卡片。
+                </p>
+              ) : (
+                (feedsApi.snapshot?.sources ?? []).map((source) => (
+                  <div
+                    key={source.id}
+                    className="flex items-center gap-2 p-2 rounded-xl bg-surface-1 border border-line-subtle"
+                  >
+                    {source.type === "github" ? (
+                      <GitBranch className="w-3.5 h-3.5 text-fg-muted shrink-0" />
+                    ) : (
+                      <Rss className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    )}
+                    <span className="text-xs text-fg-strong shrink-0">{source.label}</span>
+                    <span className="text-[10px] text-fg-subtle font-mono truncate flex-1">
+                      {source.url}
+                    </span>
+                    <button
+                      onClick={() => void removeFeedSource(source.id)}
+                      className="p-1 rounded-md text-fg-subtle hover:text-red-400 hover:bg-red-500/15 transition-all"
+                      title="移除订阅"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+              {(feedsApi.snapshot?.errors ?? []).length > 0 && (
+                <p className="text-[10px] text-amber-400/80">
+                  {feedsApi.snapshot?.errors?.join("；")}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="glass-card rounded-3xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <CloudUpload className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-sm font-semibold text-fg-strong">Git 备份同步</h3>
+            </div>
+            <p className="text-xs text-fg-muted leading-relaxed">
+              把当前数据导出为 `workbench-backup.json`，写入指定的本地 Git 仓库，提交并推送到远端。只提交这一个文件，不影响仓库里的其它改动。
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                value={backupRepo}
+                onChange={(event) => setBackupRepo(event.target.value)}
+                placeholder="/Users/you/backup-repo"
+                className="flex-1 bg-surface-1 border border-line focus:border-emerald-500 rounded-xl px-3 py-2 text-xs font-mono text-fg-strong outline-none"
+              />
+              <button
+                onClick={() => void syncBackup()}
+                disabled={backupBusy}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium active:scale-95 transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {backupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
+                一键同步
+              </button>
+            </div>
+            {backupResult && (
+              <p className="text-[11px] text-fg-muted font-mono break-all">{backupResult}</p>
+            )}
           </div>
         </div>
       )}

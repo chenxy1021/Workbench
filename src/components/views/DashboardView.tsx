@@ -23,6 +23,13 @@ import {
   Power,
   RefreshCw,
   Terminal,
+  Inbox,
+  Rss,
+  GitBranch,
+  ListTodo,
+  StickyNote,
+  BookmarkPlus,
+  Trash2,
 } from "lucide-react";
 import {
   DndContext,
@@ -48,6 +55,11 @@ import {
 import { useSystemStats } from "@/lib/hooks/useSystemStats";
 import { usePorts } from "@/lib/hooks/usePorts";
 import { useAgentClis } from "@/lib/hooks/useAgentClis";
+import { useFocusStats } from "@/lib/hooks/useFocusStats";
+import { useInbox } from "@/lib/hooks/useInbox";
+import { useFeeds } from "@/lib/hooks/useFeeds";
+import { buildHeatmapCells, HEAT_LEVEL_CLASS } from "@/lib/focus-heatmap";
+import { formatFocusDuration } from "@/lib/hooks/useFocusTimer";
 import { getDataAdapter } from "@/lib/data-adapter";
 
 interface DashboardViewProps {
@@ -61,6 +73,7 @@ interface DashboardViewProps {
   onNavigateTab: (tab: NavTab) => void;
   onOpenDetail?: (item: DetailItem) => void;
   onNotify?: (text: string, type?: "success" | "error" | "info") => void;
+  onRefreshAll?: () => void | Promise<void>;
 }
 
 const DEFAULT_ORDER: DashboardWidgetId[] = [
@@ -72,6 +85,9 @@ const DEFAULT_ORDER: DashboardWidgetId[] = [
   "projects",
   "ports",
   "agents",
+  "heatmap",
+  "inbox",
+  "feeds",
 ];
 
 const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
@@ -83,6 +99,9 @@ const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
   projects: "本地开发工作区",
   ports: "本地端口雷达",
   agents: "Agent CLI 状态",
+  heatmap: "推进热力图",
+  inbox: "快速收件箱",
+  feeds: "技术动态",
 };
 
 const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
@@ -94,6 +113,9 @@ const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
   projects: "md:col-span-6",
   ports: "md:col-span-6",
   agents: "md:col-span-6",
+  heatmap: "md:col-span-12",
+  inbox: "md:col-span-6",
+  feeds: "md:col-span-6",
 };
 
 const WIDGET_CARD: Record<DashboardWidgetId, string> = {
@@ -105,6 +127,9 @@ const WIDGET_CARD: Record<DashboardWidgetId, string> = {
   projects: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   ports: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   agents: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  heatmap: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  inbox: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  feeds: "glass-card rounded-3xl p-6 flex flex-col justify-between",
 };
 
 function normalizeLayout(input: Partial<DashboardLayout> | null): DashboardLayout {
@@ -168,11 +193,47 @@ export function DashboardView({
   onNavigateTab,
   onOpenDetail,
   onNotify,
+  onRefreshAll,
 }: DashboardViewProps) {
   // 系统指标只在本组件订阅，CPU/内存刷新不会牵连整页
   const systemStats = useSystemStats();
   const { ports, refresh: refreshPorts, kill: killPortProcess } = usePorts();
   const { agents, loading: agentsLoading, refresh: refreshAgents } = useAgentClis();
+  const focusStats = useFocusStats(84);
+  const inbox = useInbox();
+  const feeds = useFeeds();
+
+  const heatCells = buildHeatmapCells(focusStats.data, 12);
+  const totalFocusSeconds = focusStats.data.reduce((sum, day) => sum + day.focusSeconds, 0);
+  const totalCompleted = focusStats.data.reduce((sum, day) => sum + day.completedTasks, 0);
+
+  const convertInbox = async (id: number, target: "bookmark" | "note" | "task") => {
+    try {
+      const result = await inbox.convert(id, target);
+      await onRefreshAll?.();
+      const label = target === "bookmark" ? "书签" : target === "note" ? "笔记" : "任务";
+      onNotify?.(`已转为${label}：${result.title}`);
+    } catch (error) {
+      onNotify?.(error instanceof Error ? error.message : "转换失败", "error");
+    }
+  };
+
+  const discardInbox = async (id: number) => {
+    try {
+      await inbox.remove(id);
+      onNotify?.("已丢弃收件箱条目");
+    } catch (error) {
+      onNotify?.(error instanceof Error ? error.message : "删除失败", "error");
+    }
+  };
+
+  const openFeedLink = async (link: string) => {
+    try {
+      await getDataAdapter().system.open(link, "");
+    } catch (error) {
+      onNotify?.(error instanceof Error ? error.message : "打开链接失败", "error");
+    }
+  };
 
   const openPort = async (port: ListeningPort) => {
     try {
@@ -753,6 +814,178 @@ export function DashboardView({
 
         <div className="pt-2 text-[11px] text-fg-subtle">
           只检测二进制与登录配置是否存在，不读取任何密钥内容
+        </div>
+      </>
+    ),
+
+    heatmap: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Flame className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">推进热力图</h3>
+          </div>
+          <div className="flex items-center gap-3 text-[10px] text-fg-subtle">
+            <span className="num-tabular">专注 {formatFocusDuration(totalFocusSeconds)}</span>
+            <span className="num-tabular">完成 {totalCompleted} 项</span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto py-4">
+          <div className="grid grid-flow-col grid-rows-7 gap-1 w-max mx-auto" role="img" aria-label="每日推进热力图">
+            {heatCells.map((cell) => (
+              <div
+                key={cell.date}
+                title={`${cell.date} · 专注 ${formatFocusDuration(cell.focusSeconds)} · 完成 ${cell.completedTasks} 项`}
+                className={`w-3 h-3 rounded-[3px] ${
+                  cell.future ? "bg-surface-1/40" : HEAT_LEVEL_CLASS[cell.level]
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-[10px] text-fg-subtle">
+          <span>最近 12 周，颜色 = 专注时长 + 完成任务数</span>
+          <span className="inline-flex items-center gap-1">
+            少
+            {([0, 1, 2, 3, 4] as const).map((level) => (
+              <span key={level} className={`w-2.5 h-2.5 rounded-[2px] ${HEAT_LEVEL_CLASS[level]}`} />
+            ))}
+            多
+          </span>
+        </div>
+      </>
+    ),
+
+    inbox: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
+              <Inbox className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">快速收件箱</h3>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
+              {inbox.items.length}
+            </span>
+          </div>
+          <span className="text-[10px] text-fg-subtle">⌘K 输入内容即可收拢</span>
+        </div>
+
+        <div className="space-y-2 my-3 max-h-56 overflow-y-auto pr-1">
+          {inbox.items.length === 0 ? (
+            <div className="py-8 text-center text-xs text-fg-subtle">
+              收件箱是空的。在 ⌘K 里输入一段链接、日志或灵感即可丢进来。
+            </div>
+          ) : (
+            inbox.items.slice(0, 8).map((item) => (
+              <div
+                key={item.id}
+                className="flex items-start gap-2 p-2 rounded-xl bg-surface-1 border border-line-subtle"
+              >
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-subtle border border-line-subtle shrink-0 mt-0.5">
+                  {item.kind === "link" ? "链接" : item.kind === "code" ? "代码" : "文本"}
+                </span>
+                <p className="text-[11px] text-fg flex-1 min-w-0 line-clamp-2 font-mono">
+                  {item.content}
+                </p>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    onClick={() => void convertInbox(item.id, "bookmark")}
+                    title="转为书签"
+                    className="p-1 rounded-md text-fg-subtle hover:text-blue-300 hover:bg-blue-500/15 transition-all"
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => void convertInbox(item.id, "note")}
+                    title="转为笔记"
+                    className="p-1 rounded-md text-fg-subtle hover:text-violet-300 hover:bg-violet-500/15 transition-all"
+                  >
+                    <StickyNote className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => void convertInbox(item.id, "task")}
+                    title="转为任务"
+                    className="p-1 rounded-md text-fg-subtle hover:text-emerald-300 hover:bg-emerald-500/15 transition-all"
+                  >
+                    <ListTodo className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => void discardInbox(item.id)}
+                    title="丢弃"
+                    className="p-1 rounded-md text-fg-subtle hover:text-red-400 hover:bg-red-500/15 transition-all"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="pt-2 text-[11px] text-fg-subtle">
+          自动识别链接 / 代码 / 文本，转换后自动从收件箱移除
+        </div>
+      </>
+    ),
+
+    feeds: (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
+              <Rss className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">技术动态</h3>
+          </div>
+          <button
+            onClick={() => void feeds.refresh()}
+            title="刷新订阅"
+            className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${feeds.loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+
+        <div className="space-y-2 my-3 max-h-56 overflow-y-auto pr-1">
+          {(feeds.snapshot?.items ?? []).length === 0 ? (
+            <div className="py-8 text-center text-xs text-fg-subtle">
+              还没有订阅动态。在「工作区 → 设置与同步」添加 RSS 或 GitHub 仓库。
+            </div>
+          ) : (
+            (feeds.snapshot?.items ?? []).slice(0, 8).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => void openFeedLink(item.link)}
+                className="w-full text-left p-2 rounded-xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line transition-colors flex items-start gap-2"
+              >
+                <span className="text-fg-subtle shrink-0 mt-0.5">
+                  {item.source.toLowerCase().includes("github") ? (
+                    <GitBranch className="w-3.5 h-3.5" />
+                  ) : (
+                    <Rss className="w-3.5 h-3.5" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] text-fg-strong line-clamp-2">{item.title}</span>
+                  <span className="block text-[10px] text-fg-subtle mt-0.5">
+                    {item.source}
+                    {item.publishedAt
+                      ? ` · ${new Date(item.publishedAt).toLocaleDateString("zh-CN")}`
+                      : ""}
+                  </span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+
+        <div className="pt-2 text-[11px] text-fg-subtle">
+          支持 RSS / Atom 与 GitHub Releases，10 分钟缓存
         </div>
       </>
     ),

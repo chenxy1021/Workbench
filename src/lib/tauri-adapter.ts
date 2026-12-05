@@ -1,8 +1,15 @@
 import type { DataAdapter } from "./data-adapter";
 import type {
+  AIBreakdownItem,
+  AIConfigView,
   AIPrompt,
   AgentCliStatus,
+  BackupSyncResult,
   Bookmark,
+  FeedSnapshot,
+  FocusDay,
+  InboxItem,
+  InboxTarget,
   ListeningPort,
   Note,
   Project,
@@ -127,6 +134,48 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       },
       agents: () => cmd<AgentCliStatus[]>("scan_agents"),
     },
+    focus: {
+      record: async (taskId, seconds) => {
+        await cmd("record_focus", { taskId, seconds });
+      },
+      stats: (days = 84) => cmd<FocusDay[]>("focus_stats", { days }),
+    },
+    inbox: {
+      list: () => cmd<InboxItem[]>("list_inbox"),
+      create: (content) => cmd<InboxItem>("create_inbox", { content }),
+      remove: async (id) => {
+        await cmd("delete_inbox", { id });
+      },
+      convert: (id, target) =>
+        cmd<{ target: InboxTarget; id: number; title: string }>("convert_inbox", {
+          id,
+          target,
+        }),
+    },
+    ai: {
+      config: () => cmd<AIConfigView>("get_ai_config"),
+      saveConfig: (input) => cmd<AIConfigView>("save_ai_config", { input }),
+      breakdown: async (text) => {
+        const result = await cmd<{ tasks: AIBreakdownItem[] }>("ai_breakdown", { input: text });
+        return result.tasks;
+      },
+      note: async (action, content, language) => {
+        const result = await cmd<{ text: string }>("ai_note", {
+          noteAction: action,
+          content,
+          language,
+        });
+        return result.text;
+      },
+      commitMessage: async (projectId) => {
+        const result = await cmd<{ text: string }>("ai_commit_message", { projectId });
+        return result.text;
+      },
+    },
+    feeds: {
+      get: () => cmd<FeedSnapshot>("get_feeds"),
+      save: (sources) => cmd<FeedSnapshot>("save_feeds", { sources }),
+    },
     search: (q, signal) => withAbort(cmd("search", { q }), signal),
     settings: {
       getAll: () => cmd("get_settings"),
@@ -141,6 +190,7 @@ export function createTauriAdapter(invoke: TauriInvoke): DataAdapter {
       // 返回 false 表示用户取消保存，视图层据此跳过“已导出”提示
       saveExport: (format) => cmd<boolean>("save_export", { format }),
       importData: (mode, data) => cmd("import_data", { mode, data }),
+      syncBackup: (repoPath) => cmd<BackupSyncResult>("sync_backup", { repoPath }),
     },
     bootstrap: async (): Promise<WorkbenchInitialData> => {
       const [bookmarks, tasks, notes, projects, prompts] = await Promise.all([
