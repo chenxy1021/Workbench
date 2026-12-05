@@ -1,12 +1,12 @@
-import { dbService, apiSuccess, apiError } from "@/lib/db";
+import { dbService, apiSuccess, apiError, getErrorMessage } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     return apiSuccess(dbService.prompts.getAll());
-  } catch (e: any) {
-    return apiError(e.message, 500);
+  } catch (error) {
+    return apiError(getErrorMessage(error), 500);
   }
 }
 
@@ -15,8 +15,8 @@ export async function POST(req: Request) {
     const { title, prompt, category, tags } = await req.json();
     if (!title || !prompt) return apiError("标题与提示词不能为空");
     return apiSuccess(dbService.prompts.create({ title, prompt, category, tags }));
-  } catch (e: any) {
-    return apiError(e.message, 500);
+  } catch (error) {
+    return apiError(getErrorMessage(error), 500);
   }
 }
 
@@ -26,7 +26,7 @@ export async function DELETE(req: Request) {
     if (!id) return apiError("缺少提示词 ID");
     dbService.prompts.delete(Number(id));
     return apiSuccess({ deleted: true });
-  } catch (e: any) {
-    return apiError(e.message, 500);
+  } catch (error) {
+    return apiError(getErrorMessage(error), 500);
   }
 }

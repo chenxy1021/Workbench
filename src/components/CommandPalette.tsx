@@ -39,6 +39,14 @@ interface CommandPaletteProps {
   onOpenProject: (proj: Project) => void;
 }
 
+interface CommandItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: React.ReactNode;
+  action: () => void;
+}
+
 export function CommandPalette({
   isOpen,
   onClose,
@@ -54,19 +62,20 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery("");
-      setSelectedIndex(0);
-      const timer = setTimeout(() => inputRef.current?.focus(), 40);
-      return () => clearTimeout(timer);
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 40);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        isOpen ? onClose() : setSelectedIndex(0);
+        if (isOpen) {
+          onClose();
+        } else {
+          setSelectedIndex(0);
+        }
       } else if (e.key === "Escape" && isOpen) {
         e.preventDefault();
         onClose();
@@ -76,7 +85,7 @@ export function CommandPalette({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  const defaultActions = [
+  const defaultActions: CommandItem[] = [
     {
       id: "nav-dashboard",
       title: "跳转到: 仪表盘",
@@ -115,7 +124,7 @@ export function CommandPalette({
   ];
 
   const q = query.trim().toLowerCase();
-  const searchResults: any[] = [];
+  const searchResults: CommandItem[] = [];
 
   if (!q) {
     searchResults.push(...defaultActions);

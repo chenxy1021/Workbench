@@ -50,6 +50,33 @@ export interface Project {
   exists?: boolean;
 }
 
+/** 无法读取 Git 状态时的降级原因 */
+export type GitRepoReason = "missing" | "not-directory" | "not-repo" | "timeout" | "error";
+
+export interface GitRepoStatus {
+  /** 目标路径本身是否是 Git 仓库（工作区）内的一部分 */
+  isRepo: boolean;
+  /** 当前分支名；分离 HEAD 时固定为 "HEAD" */
+  branch?: string;
+  /** 是否处于分离 HEAD 状态 */
+  detached?: boolean;
+  /** 分离 HEAD 时的短 commit SHA */
+  head?: string;
+  /** 未提交变更条目数（已修改、已暂存与未跟踪文件） */
+  dirtyCount?: number;
+  ahead?: number;
+  behind?: number;
+  /** 非仓库或读取失败时的机器可读原因 */
+  reason?: GitRepoReason;
+  /** 读取部分状态失败时的提示 */
+  error?: string;
+}
+
+export interface ProjectGitStatus {
+  projectId: number;
+  status: GitRepoStatus;
+}
+
 export interface AIPrompt {
   id: number;
   title: string;
@@ -78,7 +105,40 @@ export interface SystemStats {
   };
 }
 
-export interface ApiResponse<T = any> {
+export interface NewTaskInput {
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  tags?: string;
+  due_date?: string | null;
+}
+
+export interface NewNoteInput {
+  title: string;
+  content?: string;
+  category?: string;
+  is_snippet?: number;
+  language?: string;
+  is_pinned?: number;
+}
+
+export interface NewProjectInput {
+  name: string;
+  path: string;
+  description?: string;
+  category?: string;
+  ide?: string;
+}
+
+export interface NewPromptInput {
+  title: string;
+  prompt: string;
+  category?: string;
+  tags?: string;
+}
+
+export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;

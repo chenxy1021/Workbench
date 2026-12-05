@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, AlertCircle, Info, Sparkles } from "lucide-react";
+import { CheckCircle2, AlertCircle, Info } from "lucide-react";
 
 export interface ToastMessage {
   id: string;

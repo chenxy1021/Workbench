@@ -10,11 +10,11 @@ import {
   ArrowLeft,
   CheckCircle2,
 } from "lucide-react";
-import { Task, TaskPriority, TaskStatus } from "@/types/workbench";
+import { Task, TaskPriority, TaskStatus, NewTaskInput } from "@/types/workbench";
 
 interface KanbanViewProps {
   tasks: Task[];
-  onAddTask: (data: any) => void;
+  onAddTask: (data: NewTaskInput) => void;
   onUpdateTask: (data: Partial<Task> & { id: number }) => void;
   onDeleteTask: (id: number) => void;
 }

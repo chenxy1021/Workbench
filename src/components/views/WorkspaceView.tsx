@@ -10,30 +10,122 @@ import {
   Terminal,
   Copy,
   Check,
+  CheckCircle2,
+  CircleDot,
+  GitBranch,
+  RotateCw,
   Trash2,
   FolderOpen,
   Code,
 } from "lucide-react";
-import { Project, AIPrompt } from "@/types/workbench";
+import {
+  Project,
+  AIPrompt,
+  ProjectGitStatus,
+  GitRepoStatus,
+  NewProjectInput,
+  NewPromptInput,
+} from "@/types/workbench";
 
 interface WorkspaceViewProps {
   projects: Project[];
   prompts: AIPrompt[];
+  projectGit: ProjectGitStatus[];
+  gitRefreshingId: number | null;
   onOpenProject: (proj: Project, app?: string) => void;
-  onAddProject: (data: any) => void;
+  onAddProject: (data: NewProjectInput) => void;
   onDeleteProject: (id: number) => void;
-  onAddPrompt: (data: any) => void;
+  onAddPrompt: (data: NewPromptInput) => void;
   onDeletePrompt: (id: number) => void;
+  onRefreshGit: (id: number) => void;
+}
+
+function ProjectGitRow({
+  status,
+  loading,
+  onRefresh,
+}: {
+  status?: GitRepoStatus;
+  loading: boolean;
+  onRefresh: () => void;
+}) {
+  let body: React.ReactNode;
+
+  if (!status) {
+    body = <span className="text-white/35">正在检测 Git 状态…</span>;
+  } else if (!status.isRepo) {
+    const label =
+      status.reason === "not-repo"
+        ? "非 Git 仓库"
+        : status.reason === "missing"
+          ? "路径未找到"
+          : status.reason === "not-directory"
+            ? "不是文件夹"
+            : status.reason === "timeout"
+              ? "Git 状态读取超时"
+              : status.error || "Git 状态不可用";
+    body = <span className="text-white/35">{label}</span>;
+  } else {
+    const branchLabel = status.detached
+      ? `分离 HEAD${status.head ? ` · ${status.head}` : ""}`
+      : status.branch || "未知分支";
+
+    body = (
+      <>
+        <span className="inline-flex items-center gap-1 text-cyan-300/90">
+          <GitBranch className="w-3 h-3" />
+          <span className="font-mono truncate max-w-[10rem]">{branchLabel}</span>
+        </span>
+        {typeof status.dirtyCount === "number" ? (
+          status.dirtyCount === 0 ? (
+            <span className="inline-flex items-center gap-1 text-emerald-400/90">
+              <CheckCircle2 className="w-3 h-3" />
+              工作区干净
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-amber-300/90">
+              <CircleDot className="w-3 h-3" />
+              {status.dirtyCount} 处未提交
+            </span>
+          )
+        ) : (
+          <span className="text-red-400/80">{status.error || "状态读取失败"}</span>
+        )}
+        {((status.ahead ?? 0) > 0 || (status.behind ?? 0) > 0) && (
+          <span className="font-mono text-white/40">
+            {(status.ahead ?? 0) > 0 ? `↑${status.ahead}` : ""}
+            {(status.behind ?? 0) > 0 ? ` ↓${status.behind}` : ""}
+          </span>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex min-h-[18px] items-center gap-2.5 text-[11px]">
+      {body}
+      <button
+        onClick={onRefresh}
+        title="刷新 Git 状态"
+        className="ml-auto p-1 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] active:scale-90 transition-all"
+      >
+        <RotateCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+      </button>
+    </div>
+  );
 }
 
 export function WorkspaceView({
   projects,
   prompts,
+  projectGit,
+  gitRefreshingId,
   onOpenProject,
   onAddProject,
   onDeleteProject,
   onAddPrompt,
   onDeletePrompt,
+  onRefreshGit,
 }: WorkspaceViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<"projects" | "prompts">("projects");
   const [isAddProjectOpen, setIsAddProjectOpen] = useState(false);
@@ -200,6 +292,14 @@ export function WorkspaceView({
                     <span className="text-[10px] text-red-400 shrink-0 ml-2">路径未找到</span>
                   )}
                 </div>
+
+                {proj.exists !== false && (
+                  <ProjectGitRow
+                    status={projectGit.find((item) => item.projectId === proj.id)?.status}
+                    loading={gitRefreshingId === proj.id}
+                    onRefresh={() => onRefreshGit(proj.id)}
+                  />
+                )}
               </div>
 
               {/* Action buttons */}

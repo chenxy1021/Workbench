@@ -30,6 +30,13 @@ export function apiError(error: string, status = 400) {
   return NextResponse.json<ApiResponse>({ success: false, error }, { status });
 }
 
+/** 把 catch 到的未知异常收敛成可展示的文案 */
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "未知错误";
+}
+
 // Ponytail pattern: Concise, robust DB repository service
 export const dbService = {
   bookmarks: {

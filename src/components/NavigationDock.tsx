@@ -8,7 +8,6 @@ import {
   CheckSquare,
   FileCode2,
   FolderGit2,
-  Sparkles,
 } from "lucide-react";
 
 export type NavTab = "dashboard" | "launcher" | "kanban" | "notes" | "workspace";

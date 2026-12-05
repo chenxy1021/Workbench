@@ -14,11 +14,11 @@ import {
   Code2,
   FileText,
 } from "lucide-react";
-import { Note } from "@/types/workbench";
+import { Note, NewNoteInput } from "@/types/workbench";
 
 interface NotesViewProps {
   notes: Note[];
-  onAddNote: (data: any) => void;
+  onAddNote: (data: NewNoteInput) => void;
   onUpdateNote: (data: Partial<Note> & { id: number }) => void;
   onDeleteNote: (id: number) => void;
 }

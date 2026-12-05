@@ -17,6 +17,7 @@ import { useWorkbench } from "@/lib/useWorkbench";
 export default function Home() {
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [commandSession, setCommandSession] = useState(0);
 
   const {
     systemStats,
@@ -25,9 +26,12 @@ export default function Home() {
     notes,
     projects,
     prompts,
+    projectGit,
+    gitRefreshingId,
     isRefreshing,
     toasts,
     fetchAll,
+    refreshProjectGit,
     openBookmark,
     addBookmark,
     deleteBookmark,
@@ -46,13 +50,19 @@ export default function Home() {
 
   const pendingTaskCount = tasks.filter((t) => t.status !== "done").length;
 
+  const openCommand = () => {
+    // 每次唤出都换一个 key，让命令面板以干净的搜索状态重新挂载
+    setCommandSession((n) => n + 1);
+    setIsCommandOpen(true);
+  };
+
   return (
     <div className="relative min-h-screen selection:bg-blue-500/30 selection:text-blue-200">
       <AmbientBackground />
       <ToastContainer toasts={toasts} />
 
       <TopBar
-        onOpenCommand={() => setIsCommandOpen(true)}
+        onOpenCommand={openCommand}
         systemStats={systemStats}
         onRefresh={fetchAll}
         isRefreshing={isRefreshing}
@@ -149,11 +159,14 @@ export default function Home() {
               <WorkspaceView
                 projects={projects}
                 prompts={prompts}
+                projectGit={projectGit}
+                gitRefreshingId={gitRefreshingId}
                 onOpenProject={openProject}
                 onAddProject={addProject}
                 onDeleteProject={deleteProject}
                 onAddPrompt={addPrompt}
                 onDeletePrompt={deletePrompt}
+                onRefreshGit={refreshProjectGit}
               />
             </motion.div>
           )}
@@ -168,6 +181,7 @@ export default function Home() {
       />
 
       <CommandPalette
+        key={commandSession}
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
         onNavigateTab={(tab) => {

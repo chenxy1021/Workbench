@@ -1,8 +1,27 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Bookmark, Task, Note, Project, AIPrompt, SystemStats, ApiResponse } from "@/types/workbench";
+import {
+  Bookmark,
+  Task,
+  Note,
+  Project,
+  AIPrompt,
+  SystemStats,
+  ApiResponse,
+  ProjectGitStatus,
+  NewTaskInput,
+  NewNoteInput,
+  NewProjectInput,
+  NewPromptInput,
+} from "@/types/workbench";
 import { ToastMessage } from "@/components/Toast";
+
+function messageOf(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string" && error) return error;
+  return fallback;
+}
 
 export function useWorkbench() {
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
@@ -11,6 +30,8 @@ export function useWorkbench() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [prompts, setPrompts] = useState<AIPrompt[]>([]);
+  const [projectGit, setProjectGit] = useState<ProjectGitStatus[]>([]);
+  const [gitRefreshingId, setGitRefreshingId] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -32,42 +53,82 @@ export function useWorkbench() {
     }
   }, []);
 
-  const fetchAll = useCallback(async () => {
-    setIsRefreshing(true);
+  const loadAll = useCallback(async () => {
     try {
-      const [bmRes, taskRes, noteRes, projRes, promptRes] = await Promise.all([
+      const [bmRes, taskRes, noteRes, projRes, promptRes, gitRes] = await Promise.all([
         fetch("/api/bookmarks"),
         fetch("/api/tasks"),
         fetch("/api/notes"),
         fetch("/api/projects"),
         fetch("/api/prompts"),
+        fetch("/api/projects/git"),
       ]);
-      const [bmJson, taskJson, noteJson, projJson, promptJson] = await Promise.all([
+      const [bmJson, taskJson, noteJson, projJson, promptJson, gitJson] = (await Promise.all([
         bmRes.json(),
         taskRes.json(),
         noteRes.json(),
         projRes.json(),
         promptRes.json(),
-      ]);
+        gitRes.json(),
+      ])) as [
+        ApiResponse<Bookmark[]>,
+        ApiResponse<Task[]>,
+        ApiResponse<Note[]>,
+        ApiResponse<Project[]>,
+        ApiResponse<AIPrompt[]>,
+        ApiResponse<ProjectGitStatus[]>,
+      ];
 
-      if (bmJson.success) setBookmarks(bmJson.data);
-      if (taskJson.success) setTasks(taskJson.data);
-      if (noteJson.success) setNotes(noteJson.data);
-      if (projJson.success) setProjects(projJson.data);
-      if (promptJson.success) setPrompts(promptJson.data);
+      if (bmJson.success) setBookmarks(bmJson.data ?? []);
+      if (taskJson.success) setTasks(taskJson.data ?? []);
+      if (noteJson.success) setNotes(noteJson.data ?? []);
+      if (projJson.success) setProjects(projJson.data ?? []);
+      if (promptJson.success) setPrompts(promptJson.data ?? []);
+      if (gitJson.success) setProjectGit(gitJson.data ?? []);
       await fetchStats();
-    } catch (e: any) {
-      showToast(e.message, "error");
-    } finally {
-      setIsRefreshing(false);
+    } catch (error) {
+      showToast(messageOf(error, "加载工作台数据失败"), "error");
     }
   }, [fetchStats, showToast]);
 
+  const fetchAll = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await loadAll();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [loadAll]);
+
   useEffect(() => {
-    fetchAll();
-    const timer = setInterval(fetchStats, 6000);
-    return () => clearInterval(timer);
-  }, [fetchAll, fetchStats]);
+    // 初次加载放到下一轮事件循环，避免 effect 同步 setState 触发级联渲染
+    const initialLoad = setTimeout(() => {
+      void loadAll();
+    }, 0);
+    const statsTimer = setInterval(fetchStats, 6000);
+    return () => {
+      clearTimeout(initialLoad);
+      clearInterval(statsTimer);
+    };
+  }, [loadAll, fetchStats]);
+
+  const refreshProjectGit = useCallback(async (id: number) => {
+    setGitRefreshingId(id);
+    try {
+      const res = await fetch(`/api/projects/git?id=${id}`);
+      const json: ApiResponse<ProjectGitStatus[]> = await res.json();
+      if (json.success && json.data && json.data[0]) {
+        const fresh = json.data[0];
+        setProjectGit((prev) => [...prev.filter((item) => item.projectId !== fresh.projectId), fresh]);
+      } else {
+        showToast(json.error || "刷新 Git 状态失败", "error");
+      }
+    } catch (error) {
+      showToast(messageOf(error, "刷新 Git 状态失败"), "error");
+    } finally {
+      setGitRefreshingId(null);
+    }
+  }, [showToast]);
 
   // Bookmark Operations
   const openBookmark = useCallback(async (bm: Bookmark) => {
@@ -115,7 +176,7 @@ export function useWorkbench() {
   }, [showToast]);
 
   // Task Operations
-  const addTask = useCallback(async (data: any) => {
+  const addTask = useCallback(async (data: NewTaskInput) => {
     try {
       const res = await fetch("/api/tasks", {
         method: "POST",
@@ -163,7 +224,7 @@ export function useWorkbench() {
   }, [showToast]);
 
   // Note Operations
-  const addNote = useCallback(async (data: any) => {
+  const addNote = useCallback(async (data: NewNoteInput) => {
     try {
       const res = await fetch("/api/notes", {
         method: "POST",
@@ -230,12 +291,12 @@ export function useWorkbench() {
       } else {
         showToast(json.error || "启动失败", "error");
       }
-    } catch (e: any) {
-      showToast(e.message, "error");
+    } catch (error) {
+      showToast(messageOf(error, "启动失败"), "error");
     }
   }, [showToast]);
 
-  const addProject = useCallback(async (data: any) => {
+  const addProject = useCallback(async (data: NewProjectInput) => {
     try {
       const res = await fetch("/api/projects", {
         method: "POST",
@@ -246,11 +307,12 @@ export function useWorkbench() {
       if (json.success && json.data) {
         setProjects((prev) => [json.data!, ...prev]);
         showToast("已录入工程项目 💻");
+        await refreshProjectGit(json.data.id);
       }
     } catch {
       showToast("添加失败", "error");
     }
-  }, [showToast]);
+  }, [showToast, refreshProjectGit]);
 
   const deleteProject = useCallback(async (id: number) => {
     try {
@@ -258,6 +320,7 @@ export function useWorkbench() {
       const json: ApiResponse = await res.json();
       if (json.success) {
         setProjects((prev) => prev.filter((p) => p.id !== id));
+        setProjectGit((prev) => prev.filter((item) => item.projectId !== id));
         showToast("项目已移除");
       }
     } catch {
@@ -266,7 +329,7 @@ export function useWorkbench() {
   }, [showToast]);
 
   // Prompt Operations
-  const addPrompt = useCallback(async (data: any) => {
+  const addPrompt = useCallback(async (data: NewPromptInput) => {
     try {
       const res = await fetch("/api/prompts", {
         method: "POST",
@@ -303,9 +366,12 @@ export function useWorkbench() {
     notes,
     projects,
     prompts,
+    projectGit,
+    gitRefreshingId,
     isRefreshing,
     toasts,
     fetchAll,
+    refreshProjectGit,
     openBookmark,
     addBookmark,
     deleteBookmark,

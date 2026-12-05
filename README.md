@@ -15,6 +15,7 @@
 - 📝 **速记与代码备忘 (Notes & Snippets)**：Markdown 速记预览，支持 Shell / TypeScript / Python 等代码一键复制与顶置。
 - 💻 **本地工程与 AI 工作区**：
   - 自动检测本地目录存在状态。
+  - **本地 Git 状态侦测**：在工程卡片上展示当前分支、未提交变更数与领先/落后提交，支持手动刷新，非 Git 目录自动降级。
   - **一键在 Cursor / VS Code / Terminal / 访达中唤起本地项目**。
   - 精选 AI Prompt 模板库（严谨代码审查、类型推导、文案润色），支持自定义添加与一键复制。
 - 🗄️ **嵌入式 SQLite 持久化**：数据本地保存在 `data/workbench.sqlite`，单文件轻量可靠，毫秒级响应。
@@ -53,6 +54,7 @@ Workbench/
 │   │   │   ├── tasks/          # 任务看板 CRUD
 │   │   │   ├── notes/          # 速记与代码片段 CRUD
 │   │   │   ├── projects/       # 本地开发项目 CRUD
+│   │   │   │   └── git/        # 本地 Git 仓库状态侦测
 │   │   │   ├── prompts/        # AI Prompt 模板 CRUD
 │   │   │   └── system/         # 系统状态监控与应用启动
 │   │   ├── globals.css         # 苹果风毛玻璃与环境光晕样式
@@ -72,6 +74,7 @@ Workbench/
 │   │       └── WorkspaceView.tsx # 本地工程与 AI 提示词
 │   └── lib/
 │       ├── db.ts               # SQLite 数据库单例与数据种子
+│       ├── git.ts              # Git 仓库状态侦测（分支 / 未提交变更）
 │       └── utils.ts            # 类名合并辅助函数
 └── package.json
 ```
@@ -81,4 +84,4 @@ Workbench/
 ## 🔮 未来扩展计划
 - [ ] 接入 Tauri / Electron：打包为纯正的 `.dmg` macOS 独立桌面客户端。
 - [ ] 桌面小组件 (Widgets) 自定义拖拽与排序。
-- [ ] 本地 Git 仓库状态自动侦测（分支名称、未提交变更数）。
+- [x] 本地 Git 仓库状态自动侦测（分支名称、未提交变更数）。
