@@ -84,31 +84,33 @@ interface DashboardViewProps {
 const DEFAULT_ORDER: DashboardWidgetId[] = [
   "hero",
   "monitor",
-  "launcher",
   "tasks",
+  "social-data",
+  "feeds",
   "note",
+  "task-status",
+  "launcher",
   "projects",
   "ports",
   "agents",
   "heatmap",
-  "today",
   "automation-alerts",
   "goals",
   "inbox",
-  "feeds",
 ];
 
 const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
   hero: "问候与快捷入口",
   monitor: "系统状态",
   launcher: "高频启动台",
-  tasks: "待办精选",
-  note: "置顶速记",
+  tasks: "待办",
+  note: "笔记",
   projects: "本地开发工作区",
   ports: "本地端口雷达",
   agents: "Agent CLI 状态",
   heatmap: "推进热力图",
-  today: "今日 3 件",
+  "task-status": "任务状态",
+  "social-data": "数据看板",
   "automation-alerts": "自动化异常",
   goals: "目标进度",
   inbox: "快速收件箱",
@@ -119,13 +121,14 @@ const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
   hero: "md:col-span-7",
   monitor: "md:col-span-5",
   launcher: "md:col-span-8",
-  tasks: "md:col-span-4",
+  tasks: "md:col-span-6",
+  "social-data": "md:col-span-6",
   note: "md:col-span-6",
+  "task-status": "md:col-span-6",
   projects: "md:col-span-6",
   ports: "md:col-span-6",
   agents: "md:col-span-6",
   heatmap: "md:col-span-12",
-  today: "md:col-span-4",
   "automation-alerts": "md:col-span-4",
   goals: "md:col-span-4",
   inbox: "md:col-span-6",
@@ -137,12 +140,13 @@ const WIDGET_CARD: Record<DashboardWidgetId, string> = {
   monitor: "glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between",
   launcher: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   tasks: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  "social-data": "glass-card rounded-3xl p-6 flex flex-col justify-between",
   note: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  "task-status": "glass-card rounded-3xl p-6 flex flex-col justify-between",
   projects: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   ports: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   agents: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   heatmap: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  today: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   "automation-alerts": "glass-card rounded-3xl p-6 flex flex-col justify-between",
   goals: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   inbox: "glass-card rounded-3xl p-6 flex flex-col justify-between",
@@ -890,50 +894,131 @@ export function DashboardView({
       </>
     ),
 
-    today: (
+    "task-status": (() => {
+      const total = tasks.length;
+      const doneCount = tasks.filter((t) => t.status === "done").length;
+      const inProgressTasks = tasks.filter((t) => t.status === "in_progress");
+      const todoCount = tasks.filter((t) => t.status === "todo").length;
+      const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+      return (
+        <>
+          <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-semibold text-fg-strong">任务状态</h3>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
+                {doneCount}/{total} 完成
+              </span>
+            </div>
+            <button
+              onClick={() => onNavigateTab("kanban")}
+              className="text-[10px] text-fg-subtle hover:text-fg-strong"
+            >
+              任务看板 →
+            </button>
+          </div>
+          <div className="my-3 space-y-3">
+            <div>
+              <div className="flex items-center justify-between text-[11px] mb-1.5">
+                <span className="text-fg-muted">整体推进进度</span>
+                <span className="font-mono text-fg-strong">{pct}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-surface-2 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="flex items-center gap-3 mt-2 text-[10px] text-fg-subtle">
+                <span>进行中 {inProgressTasks.length}</span>
+                <span>待办 {todoCount}</span>
+                <span>已完成 {doneCount}</span>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              {inProgressTasks.length === 0 ? (
+                <p className="py-3 text-center text-xs text-fg-subtle">
+                  当前没有进行中的任务，去看板挑一项开始吧。
+                </p>
+              ) : (
+                inProgressTasks.slice(0, 3).map((task) => (
+                  <button
+                    key={task.id}
+                    onClick={() => onToggleTask(task)}
+                    className="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-surface-1 hover:bg-surface-2 border border-line-subtle text-left"
+                  >
+                    <span className="text-[11px] text-fg-strong truncate">{task.title}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 shrink-0">
+                      进行中
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      );
+    })(),
+
+    "social-data": (
       <>
         <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-              <Sun className="w-4 h-4" />
+            <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-semibold text-fg-strong">今日 3 件</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
-              {pinnedToday.length}/3
+            <h3 className="text-sm font-semibold text-fg-strong">数据看板</h3>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted">
+              社交 &amp; 开发账号
             </span>
           </div>
           <button
-            onClick={() => onNavigateTab("today")}
+            onClick={() => onNavigateTab("resources")}
             className="text-[10px] text-fg-subtle hover:text-fg-strong"
           >
-            打开今日 →
+            管理账号 →
           </button>
         </div>
-        <div className="space-y-2 my-3">
-          {pinnedToday.length === 0 ? (
-            <p className="py-8 text-center text-xs text-fg-subtle">
-              还没钉今天的重点，去「今日」或看板钉选。
-            </p>
-          ) : (
-            pinnedToday.map((task) => (
-              <button
-                key={task.id}
-                onClick={() => onToggleTask(task)}
-                className="w-full flex items-center gap-2 p-2 rounded-xl bg-surface-1 hover:bg-surface-2 border border-line-subtle text-left"
+        <div className="grid grid-cols-2 gap-2.5 my-3">
+          {goals.goals.length > 0 ? (
+            goals.goals.slice(0, 4).map((g) => (
+              <div
+                key={g.id}
+                className="p-2.5 rounded-xl bg-surface-1 border border-line-subtle flex flex-col justify-between"
               >
-                {task.status === "done" ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                ) : (
-                  <Circle className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
-                )}
-                <span
-                  className={`text-[11px] truncate ${
-                    task.status === "done" ? "line-through text-fg-subtle" : "text-fg-strong"
-                  }`}
-                >
-                  {task.title}
-                </span>
-              </button>
+                <span className="text-[11px] text-fg-muted truncate">{g.title}</span>
+                <div className="flex items-baseline justify-between mt-1">
+                  <span className="text-base font-semibold text-fg-strong num-tabular">
+                    {g.current_value !== null ? g.current_value : "待同步"}
+                  </span>
+                  <span className="text-[10px] text-fg-subtle">
+                    目标 {g.target_value}
+                    {g.unit || ""}
+                  </span>
+                </div>
+              </div>
+            ))
+          ) : (
+            [
+              { label: "GitHub Stars", value: "—", hint: "开发账号" },
+              { label: "X / 社交粉丝", value: "—", hint: "社交账号" },
+              { label: "技术文章阅读", value: "—", hint: "内容平台" },
+              { label: "开源提交", value: "—", hint: "本周活跃" },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="p-2.5 rounded-xl bg-surface-1 border border-line-subtle flex flex-col justify-between"
+              >
+                <span className="text-[11px] text-fg-muted truncate">{item.label}</span>
+                <div className="flex items-baseline justify-between mt-1">
+                  <span className="text-base font-semibold text-fg-strong num-tabular">
+                    {item.value}
+                  </span>
+                  <span className="text-[10px] text-fg-subtle">{item.hint}</span>
+                </div>
+              </div>
             ))
           )}
         </div>

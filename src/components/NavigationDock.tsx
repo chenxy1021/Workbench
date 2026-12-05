@@ -3,12 +3,11 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  Sun,
-  FolderGit2,
+  LayoutDashboard,
   Activity,
-  Target,
-  BookOpen,
+  Kanban,
   KeyRound,
+  Settings,
 } from "lucide-react";
 import { NavTab } from "@/types/workbench";
 
@@ -28,22 +27,21 @@ export function NavigationDock({
   resourceAlerts,
 }: NavigationDockProps) {
   const tabs: { id: NavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: "today", label: "今日", icon: <Sun className="w-4 h-4" /> },
-    { id: "projects", label: "项目", icon: <FolderGit2 className="w-4 h-4" /> },
+    { id: "dashboard", label: "仪表盘", icon: <LayoutDashboard className="w-4 h-4" /> },
     {
       id: "automations",
-      label: "自动化",
+      label: "监测",
       icon: <Activity className="w-4 h-4" />,
       badge: automationAlerts,
     },
-    { id: "goals", label: "目标", icon: <Target className="w-4 h-4" /> },
-    { id: "research", label: "调研", icon: <BookOpen className="w-4 h-4" /> },
+    { id: "kanban", label: "任务看板", icon: <Kanban className="w-4 h-4" /> },
     {
       id: "resources",
       label: "资源",
       icon: <KeyRound className="w-4 h-4" />,
       badge: resourceAlerts,
     },
+    { id: "workspace", label: "设置", icon: <Settings className="w-4 h-4" /> },
   ];
 
   return (

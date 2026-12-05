@@ -11,7 +11,6 @@ import { LauncherView } from "@/components/views/LauncherView";
 import { KanbanView } from "@/components/views/KanbanView";
 import { NotesView } from "@/components/views/NotesView";
 import { WorkspaceView } from "@/components/views/WorkspaceView";
-import { TodayView } from "@/components/views/TodayView";
 import { ProjectsHubView } from "@/components/views/ProjectsHubView";
 import { AutomationsView } from "@/components/views/AutomationsView";
 import { GoalsView } from "@/components/views/GoalsView";
@@ -26,7 +25,7 @@ import { getExpiringResources } from "@/lib/resources";
 import { DetailItem, NavTab, WorkbenchInitialData } from "@/types/workbench";
 
 export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitialData | null }) {
-  const [activeTab, setActiveTab] = useState<NavTab>("today");
+  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [commandSession, setCommandSession] = useState(0);
   const [detail, setDetail] = useState<DetailItem | null>(null);
@@ -98,28 +97,6 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
 
       <main className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-8">
         <AnimatePresence mode="wait">
-          {activeTab === "today" && (
-            <motion.div
-              key="today"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <TodayView
-                tasks={tasks}
-                projects={projects}
-                automations={automationsApi.automations}
-                resources={resourcesApi.resources}
-                onUpdateTask={updateTask}
-                onUpdateProject={updateProject}
-                onNavigateTab={setActiveTab}
-                onOpenDetail={setDetail}
-                onNotify={showToast}
-              />
-            </motion.div>
-          )}
-
           {activeTab === "projects" && (
             <motion.div
               key="projects"

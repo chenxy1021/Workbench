@@ -202,7 +202,8 @@ export type DashboardWidgetId =
   | "heatmap"
   | "inbox"
   | "feeds"
-  | "today"
+  | "task-status"
+  | "social-data"
   | "automation-alerts"
   | "goals";
 
