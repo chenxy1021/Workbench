@@ -1,0 +1,430 @@
+"use client";
+
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import {
+  Cpu,
+  HardDrive,
+  ExternalLink,
+  Circle,
+  Copy,
+  Check,
+  Play,
+  Flame,
+  Sparkles,
+  ArrowUpRight,
+  FolderGit2,
+  CheckCircle2,
+} from "lucide-react";
+import { Bookmark, Task, Note, Project, SystemStats, NavTab } from "@/types/workbench";
+
+interface DashboardViewProps {
+  systemStats: SystemStats | null;
+  bookmarks: Bookmark[];
+  tasks: Task[];
+  notes: Note[];
+  projects: Project[];
+  onOpenBookmark: (bm: Bookmark) => void;
+  onToggleTask: (task: Task) => void;
+  onOpenProject: (proj: Project) => void;
+  onNavigateTab: (tab: NavTab) => void;
+}
+
+export function DashboardView({
+  systemStats,
+  bookmarks,
+  tasks,
+  notes,
+  projects,
+  onOpenBookmark,
+  onToggleTask,
+  onOpenProject,
+  onNavigateTab,
+}: DashboardViewProps) {
+  const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
+
+  // Time-aware greeting
+  const hour = new Date().getHours();
+  let greeting = "你好，探索者";
+  let subGreeting = "准备好开启高效的一天了吗？";
+  if (hour >= 0 && hour < 6) {
+    greeting = "夜深了，注意休息";
+    subGreeting = "身体是第一本钱，今晚辛苦了。";
+  } else if (hour >= 6 && hour < 12) {
+    greeting = "早安，晨光正好";
+    subGreeting = "保持专注，创造非凡。";
+  } else if (hour >= 12 && hour < 18) {
+    greeting = "午后时光，灵感迸发";
+    subGreeting = "喝杯咖啡，继续攻克难关。";
+  } else {
+    greeting = "晚上好，极客之夜";
+    subGreeting = "享受沉浸式编码与创作。";
+  }
+
+  const topBookmarks = [...bookmarks]
+    .sort((a, b) => b.clicks - a.clicks)
+    .slice(0, 8);
+
+  const pendingTasks = tasks
+    .filter((t) => t.status !== "done")
+    .slice(0, 4);
+
+  const pinnedNote = notes.find((n) => n.is_pinned === 1) || notes[0];
+
+  const handleCopy = (id: number, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedNoteId(id);
+    setTimeout(() => setCopiedNoteId(null), 2000);
+  };
+
+  const cpuPercent = systemStats?.cpu?.usagePercent ?? 0;
+  const memPercent = systemStats?.memory?.usagePercent ?? 0;
+
+  return (
+    <div className="space-y-6 pb-24">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        
+        {/* Bento 1: Hero Greeting & Fast Actions (Span 7) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="md:col-span-7 glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col justify-between"
+        >
+          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>苹果风格极客空间</span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white/95">
+              {greeting}
+            </h1>
+            <p className="text-xs sm:text-sm text-white/50 max-w-md leading-relaxed">
+              {subGreeting} 当前核心架构及 SQLite 数据中枢处于就绪状态。
+            </p>
+          </div>
+
+          <div className="relative z-10 pt-6 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => onNavigateTab("kanban")}
+              className="px-4 py-2 rounded-xl bg-blue-600/80 hover:bg-blue-600 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5"
+            >
+              <span>查看进行中任务</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => onNavigateTab("notes")}
+              className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/80 text-xs font-medium transition-all"
+            >
+              灵感速记
+            </button>
+            <button
+              onClick={() => onNavigateTab("workspace")}
+              className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/80 text-xs font-medium transition-all"
+            >
+              本地工程
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Bento 2: Hardware Monitor (Span 5) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          className="md:col-span-5 glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between pb-4 border-b border-white/[0.06]">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <Cpu className="w-4 h-4" />
+              </div>
+              <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
+                系统状态
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+              正常运行
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 my-4">
+            {/* CPU Metric */}
+            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-white/50 mb-2">
+                <span>处理器负载</span>
+                <Cpu className="w-3.5 h-3.5 text-blue-400" />
+              </div>
+              <div className="num-tabular text-2xl font-bold font-mono text-white/95">
+                {cpuPercent}%
+              </div>
+              <div className="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden mt-2">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(cpuPercent, 100)}%` }}
+                />
+              </div>
+              <span className="text-[10px] text-white/40 mt-1 truncate">
+                {systemStats?.cpu?.cores ?? 8} 核心
+              </span>
+            </div>
+
+            {/* RAM Metric */}
+            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-white/50 mb-2">
+                <span>内存占用</span>
+                <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <div className="num-tabular text-2xl font-bold font-mono text-white/95">
+                {memPercent}%
+              </div>
+              <div className="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden mt-2">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(memPercent, 100)}%` }}
+                />
+              </div>
+              <span className="num-tabular text-[10px] text-white/40 mt-1 truncate">
+                {systemStats?.memory?.usedGb ?? "0"} / {systemStats?.memory?.totalGb ?? "0"} GB
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-white/40 font-mono">
+            <span>主机: {systemStats?.system?.hostname || "chenxyMac"}</span>
+            <span className="num-tabular">运行:             {systemStats?.system?.uptimeHours || "0"} 小时</span>
+          </div>
+        </motion.div>
+
+        {/* Bento 3: Quick Launch Grid (Span 8) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="md:col-span-8 glass-card rounded-3xl p-6 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Flame className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-white/90">高频启动台</h2>
+            </div>
+            <button
+              onClick={() => onNavigateTab("launcher")}
+              className="text-xs text-white/40 hover:text-white transition-colors flex items-center gap-1"
+            >
+              全部书签 ({bookmarks.length})
+              <ArrowUpRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {topBookmarks.map((bm) => (
+              <button
+                key={bm.id}
+                onClick={() => onOpenBookmark(bm)}
+                className="group p-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.055] border border-white/[0.06] hover:border-white/20 active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="w-8 h-8 rounded-xl bg-white/[0.05] group-hover:bg-blue-500/20 text-white/70 group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-white/10">
+                    {bm.title.slice(0, 1)}
+                  </span>
+                  <ExternalLink className="w-3.5 h-3.5 text-white/20 group-hover:text-white/60 transition-colors" />
+                </div>
+
+                <div>
+                  <div className="text-xs font-medium text-white/90 group-hover:text-white truncate">
+                    {bm.title}
+                  </div>
+                  <div className="text-[10px] text-white/40 group-hover:text-white/60 truncate">
+                    {bm.category || "常用"}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Bento 4: Active Tasks (Span 4) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          className="md:col-span-4 glass-card rounded-3xl p-6 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-sm font-semibold text-white/90">待办精选</h2>
+            </div>
+            <button
+              onClick={() => onNavigateTab("kanban")}
+              className="text-xs text-white/40 hover:text-white transition-colors flex items-center gap-1"
+            >
+              看板视图
+              <ArrowUpRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="space-y-2.5 my-2">
+            {pendingTasks.length === 0 ? (
+              <div className="py-8 text-center text-xs text-white/35">
+                暂无待办事项，尽享轻松时刻 ✨
+              </div>
+            ) : (
+              pendingTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] hover:border-white/10 transition-colors"
+                >
+                  <button
+                    onClick={() => onToggleTask(task)}
+                    className="mt-0.5 text-white/40 hover:text-emerald-400 active:scale-90 transition-all"
+                  >
+                    <Circle className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-white/80 font-medium truncate">
+                      {task.title}
+                    </div>
+                    {task.priority && (
+                      <span
+                        className={`inline-block text-[9px] px-1.5 py-0.2 rounded font-medium mt-1 ${
+                          task.priority === "urgent"
+                            ? "bg-red-500/20 text-red-400 border border-red-500/30"
+                            : task.priority === "high"
+                            ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                            : "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                        }`}
+                      >
+                        {task.priority === "urgent" ? "紧急" : task.priority === "high" ? "重要" : "普通"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="pt-2 text-right">
+            <span className="num-tabular text-[11px] text-white/40">
+              剩余 {tasks.filter((t) => t.status !== "done").length} 项待处理
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Bento 5: Pinned Snippet / Note (Span 6) */}
+        {pinnedNote && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="md:col-span-6 glass-card rounded-3xl p-6 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                  {pinnedNote.is_snippet === 1 ? "常用代码片段" : "置顶速记"}
+                </span>
+                <h3 className="text-sm font-semibold text-white/90 truncate">
+                  {pinnedNote.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => handleCopy(pinnedNote.id, pinnedNote.content)}
+                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.08] text-white/60 hover:text-white transition-all text-xs flex items-center gap-1"
+              >
+                {copiedNoteId === pinnedNote.id ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-[10px] text-emerald-400">已复制</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span className="text-[10px]">复制</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-black/40 border border-white/[0.06] font-mono text-xs text-white/70 overflow-x-auto whitespace-pre-wrap max-h-36">
+              {pinnedNote.content}
+            </div>
+
+            <div className="pt-3 text-right">
+              <button
+                onClick={() => onNavigateTab("notes")}
+                className="text-xs text-white/40 hover:text-white transition-colors"
+              >
+                查看全部笔记 →
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Bento 6: Local Projects (Span 6) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="md:col-span-6 glass-card rounded-3xl p-6 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <FolderGit2 className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-sm font-semibold text-white/90">本地开发工作区</h3>
+            </div>
+            <button
+              onClick={() => onNavigateTab("workspace")}
+              className="text-xs text-white/40 hover:text-white transition-colors"
+            >
+              管理项目 ({projects.length}) →
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {projects.slice(0, 2).map((proj) => (
+              <div
+                key={proj.id}
+                className="p-3 rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:border-white/15 flex items-center justify-between transition-colors"
+              >
+                <div className="min-w-0 pr-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
+                    <span className="text-xs font-semibold text-white/90 truncate">
+                      {proj.name}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/50">
+                      {proj.category || "开发"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-white/40 font-mono truncate mt-0.5">
+                    {proj.path}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => onOpenProject(proj)}
+                  className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>打开</span>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 text-right">
+            <span className="text-[11px] text-white/40 font-mono">
+              支持用 Cursor / VS Code 打开
+            </span>
+          </div>
+        </motion.div>
+
+      </div>
+    </div>
+  );
+}

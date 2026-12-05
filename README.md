@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+#  Workbench - 极客个人生产力工作台
 
-## Getting Started
+基于 **Next.js (App Router)**、**Tailwind CSS**、**Framer Motion** 与 **SQLite** 构建的高性能个人工作台。
+设计灵感汲取自 **macOS 原生毛玻璃质感**、**Raycast 全局快捷指令** 与 **Linear 极客美学**。
 
-First, run the development server:
+---
+
+## 🌟 核心特性
+
+- 🍏 **苹果风毛玻璃视觉 (Liquid Glassmorphism)**：高透质感卡片、自适应深邃暗夜黑底色、动态呼吸渐变环境光晕（Ambient Mesh Glow）。
+- 📊 **Bento Grid 便当盒仪表盘**：聚合时钟、个性化问候、实时 Apple M 系列 CPU 与内存监控指针、高频快捷直达。
+- ⌨️ **全局快捷启动器 (Cmd + K)**：随时按 `⌘ + K` 唤出 Spotlight 风格弹窗，全键盘检索书签、代码片段、待办事项与本地工程。
+- 🧭 **快捷启动台与书签库**：分类归档高频网站，支持点击热度统计、一键添加与移除。
+- 📋 **可视化待办看板 (Kanban)**：三栏流转（待办 / 进行中 / 已完成），支持紧急/高优先级与自定义标签。
+- 📝 **速记与代码备忘 (Notes & Snippets)**：Markdown 速记预览，支持 Shell / TypeScript / Python 等代码一键复制与顶置。
+- 💻 **本地工程与 AI 工作区**：
+  - 自动检测本地目录存在状态。
+  - **一键在 Cursor / VS Code / Terminal / 访达中唤起本地项目**。
+  - 精选 AI Prompt 模板库（严谨代码审查、类型推导、文案润色），支持自定义添加与一键复制。
+- 🗄️ **嵌入式 SQLite 持久化**：数据本地保存在 `data/workbench.sqlite`，单文件轻量可靠，毫秒级响应。
+
+---
+
+## 🚀 启动与使用
+
+在项目根目录下：
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+# 启动开发服务器
 pnpm dev
-# or
-bun dev
+# 或
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+浏览器访问：[http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 常用快捷键
+- **`⌘ + K` / `Ctrl + K`**：唤醒全局聚焦搜索与命令面板
+- **`ESC`**：关闭弹窗 / 搜索框
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 📁 项目结构
 
-To learn more about Next.js, take a look at the following resources:
+```text
+Workbench/
+├── data/
+│   └── workbench.sqlite        # 本地 SQLite 数据文件
+├── src/
+│   ├── app/
+│   │   ├── api/                # 本地 Node.js 后端接口
+│   │   │   ├── bookmarks/      # 书签 CRUD
+│   │   │   ├── tasks/          # 任务看板 CRUD
+│   │   │   ├── notes/          # 速记与代码片段 CRUD
+│   │   │   ├── projects/       # 本地开发项目 CRUD
+│   │   │   ├── prompts/        # AI Prompt 模板 CRUD
+│   │   │   └── system/         # 系统状态监控与应用启动
+│   │   ├── globals.css         # 苹果风毛玻璃与环境光晕样式
+│   │   ├── layout.tsx          # 根布局
+│   │   └── page.tsx            # 工作台主入口
+│   ├── components/
+│   │   ├── AmbientBackground.tsx # 动态漂浮氛围光效
+│   │   ├── TopBar.tsx          # macOS 状态栏与实时时钟
+│   │   ├── NavigationDock.tsx  # 底部悬浮玻璃 Dock 栏
+│   │   ├── CommandPalette.tsx  # Raycast 风格全局命令面板
+│   │   ├── Toast.tsx           # 拟物提示消息组件
+│   │   └── views/              # 核心功能模块视图
+│   │       ├── DashboardView.tsx # Bento Grid 仪表盘
+│   │       ├── LauncherView.tsx  # 快捷书签与启动台
+│   │       ├── KanbanView.tsx    # 待办任务看板
+│   │       ├── NotesView.tsx     # 速记与代码备忘
+│   │       └── WorkspaceView.tsx # 本地工程与 AI 提示词
+│   └── lib/
+│       ├── db.ts               # SQLite 数据库单例与数据种子
+│       └── utils.ts            # 类名合并辅助函数
+└── package.json
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 🔮 未来扩展计划
+- [ ] 接入 Tauri / Electron：打包为纯正的 `.dmg` macOS 独立桌面客户端。
+- [ ] 桌面小组件 (Widgets) 自定义拖拽与排序。
+- [ ] 本地 Git 仓库状态自动侦测（分支名称、未提交变更数）。

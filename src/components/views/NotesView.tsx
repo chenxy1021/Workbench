@@ -1,0 +1,428 @@
+"use client";
+
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import {
+  FileCode2,
+  Plus,
+  Trash2,
+  Pin,
+  PinOff,
+  Copy,
+  Check,
+  Search,
+  Code2,
+  FileText,
+} from "lucide-react";
+import { Note } from "@/types/workbench";
+
+interface NotesViewProps {
+  notes: Note[];
+  onAddNote: (data: any) => void;
+  onUpdateNote: (data: Partial<Note> & { id: number }) => void;
+  onDeleteNote: (id: number) => void;
+}
+
+export function NotesView({
+  notes,
+  onAddNote,
+  onUpdateNote,
+  onDeleteNote,
+}: NotesViewProps) {
+  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(
+    notes.length > 0 ? notes[0].id : null
+  );
+  const [filterType, setFilterType] = useState<"all" | "snippets" | "pinned">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const [newTitle, setNewTitle] = useState("");
+  const [newContent, setNewContent] = useState("");
+  const [newCategory, setNewCategory] = useState("速记");
+  const [isSnippet, setIsSnippet] = useState(false);
+  const [newLanguage, setNewLanguage] = useState("bash");
+
+  const selectedNote = notes.find((n) => n.id === selectedNoteId) || notes[0];
+
+  const filteredNotes = notes.filter((n) => {
+    if (filterType === "snippets" && n.is_snippet !== 1) return false;
+    if (filterType === "pinned" && n.is_pinned !== 1) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.content.toLowerCase().includes(q) ||
+        n.category.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+
+    onAddNote({
+      title: newTitle.trim(),
+      content: newContent,
+      category: newCategory.trim() || "速记",
+      is_snippet: isSnippet ? 1 : 0,
+      language: isSnippet ? newLanguage : "markdown",
+      is_pinned: 0,
+    });
+
+    setNewTitle("");
+    setNewContent("");
+    setIsSnippet(false);
+    setIsAddModalOpen(false);
+  };
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="space-y-6 pb-24">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-card p-5 rounded-3xl">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-2xl bg-violet-500/10 text-violet-400 border border-violet-500/20">
+            <FileCode2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-white/95">速记与代码片段</h2>
+            <p className="text-xs text-white/50">沉淀技术灵感、Mac 命令与高频代码备忘</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索笔记或代码……"
+              className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/20 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-white/30 outline-none transition-all"
+            />
+          </div>
+
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20 flex items-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>新建笔记</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => setFilterType("all")}
+          className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all ${
+            filterType === "all"
+              ? "bg-white/[0.12] text-white border border-white/20"
+              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+          }`}
+        >
+          全部 ({notes.length})
+        </button>
+        <button
+          onClick={() => setFilterType("snippets")}
+          className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 ${
+            filterType === "snippets"
+              ? "bg-white/[0.12] text-white border border-white/20"
+              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+          }`}
+        >
+          <Code2 className="w-3.5 h-3.5" />
+          <span>代码片段 ({notes.filter((n) => n.is_snippet === 1).length})</span>
+        </button>
+        <button
+          onClick={() => setFilterType("pinned")}
+          className={`px-3 py-1.5 rounded-xl text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 ${
+            filterType === "pinned"
+              ? "bg-white/[0.12] text-white border border-white/20"
+              : "bg-white/[0.03] text-white/50 hover:text-white/80"
+          }`}
+        >
+          <Pin className="w-3.5 h-3.5" />
+          <span>置顶 ({notes.filter((n) => n.is_pinned === 1).length})</span>
+        </button>
+      </div>
+
+      {/* Split View: Left List, Right Detail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[550px]">
+        {/* Left Column (List) */}
+        <div className="lg:col-span-5 glass-card rounded-3xl p-3 space-y-2 overflow-y-auto max-h-[600px]">
+          {filteredNotes.length === 0 ? (
+            <div className="py-16 text-center text-xs text-white/30">
+              没有找到相关笔记
+            </div>
+          ) : (
+            filteredNotes.map((note) => {
+              const isSelected = selectedNote?.id === note.id;
+              return (
+                <div
+                  key={note.id}
+                  onClick={() => setSelectedNoteId(note.id)}
+                  className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${
+                    isSelected
+                      ? "bg-white/[0.1] border-white/20 shadow-md"
+                      : "bg-white/[0.02] border-white/[0.05] hover:bg-white/[0.05] hover:border-white/10"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {note.is_snippet === 1 ? (
+                        <Code2 className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                      ) : (
+                        <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      )}
+                      <h4 className="text-xs font-semibold text-white/90 truncate">
+                        {note.title}
+                      </h4>
+                    </div>
+
+                    {note.is_pinned === 1 && (
+                      <Pin className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-white/40 line-clamp-2 mt-1.5 font-mono">
+                    {note.content}
+                  </p>
+
+                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/[0.04] text-[10px] text-white/40">
+                    <span>{note.category}</span>
+                    {note.language && (
+                      <span className="font-mono text-violet-400/80">
+                        {note.language}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Right Column (Viewer / Detail) */}
+        <div className="lg:col-span-7 glass-card rounded-3xl p-6 flex flex-col justify-between">
+          {selectedNote ? (
+            <div className="space-y-4 flex-1 flex flex-col">
+              <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.06]">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-white/60">
+                      {selectedNote.category}
+                    </span>
+                    {selectedNote.is_snippet === 1 && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono">
+                        {selectedNote.language}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg font-bold text-white/95 mt-1.5">
+                    {selectedNote.title}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() =>
+                      onUpdateNote({
+                        id: selectedNote.id,
+                        is_pinned: selectedNote.is_pinned === 1 ? 0 : 1,
+                      })
+                    }
+                    title={selectedNote.is_pinned === 1 ? "取消置顶" : "置顶笔记"}
+                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/60 hover:text-amber-400 active:scale-95 transition-all"
+                  >
+                    {selectedNote.is_pinned === 1 ? (
+                      <Pin className="w-4 h-4 fill-amber-400 text-amber-400" />
+                    ) : (
+                      <PinOff className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => handleCopy(selectedNote.content)}
+                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/60 hover:text-white active:scale-95 transition-all flex items-center gap-1.5 text-xs"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-400" />
+                        <span className="text-emerald-400 text-xs">已复制</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span className="text-xs">复制</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => onDeleteNote(selectedNote.id)}
+                    title="删除笔记"
+                    className="p-2 rounded-xl bg-white/[0.04] hover:bg-red-500/20 text-white/40 hover:text-red-400 active:scale-95 transition-all"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 p-4 rounded-2xl bg-black/40 border border-white/[0.06] overflow-y-auto max-h-[420px]">
+                <pre className="font-mono text-xs text-white/80 whitespace-pre-wrap leading-relaxed select-text">
+                  {selectedNote.content}
+                </pre>
+              </div>
+            </div>
+          ) : (
+            <div className="h-full flex items-center justify-center text-xs text-white/30">
+              选择左侧笔记以查看内容
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Add Note Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setIsAddModalOpen(false)}
+            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-white/15 shadow-2xl z-10"
+          >
+            <h3 className="text-base font-semibold text-white/95 mb-4">
+              新建速记与代码片段
+            </h3>
+
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  标题
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="例如：Git 清理本地已删除分支命令"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                    分类
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="速记 / 终端 / 架构 / 提示词"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                    类型
+                  </label>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsSnippet(false)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
+                        !isSnippet
+                          ? "bg-white/[0.15] text-white border border-white/20"
+                          : "bg-white/[0.04] text-white/40"
+                      }`}
+                    >
+                      普通速记
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsSnippet(true)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
+                        isSnippet
+                          ? "bg-violet-500/20 text-violet-300 border border-violet-500/30"
+                          : "bg-white/[0.04] text-white/40"
+                      }`}
+                    >
+                      代码片段
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {isSnippet && (
+                <div>
+                  <label className="block text-xs font-medium text-white/60 mb-1.5">
+                    编程语言语法
+                  </label>
+                  <select
+                    value={newLanguage}
+                    onChange={(e) => setNewLanguage(e.target.value)}
+                    className="w-full bg-[#121216] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  >
+                    <option value="bash">Bash / Shell 脚本</option>
+                    <option value="typescript">TypeScript</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="python">Python</option>
+                    <option value="sql">SQL</option>
+                    <option value="json">JSON</option>
+                    <option value="markdown">Markdown</option>
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-white/60 mb-1.5">
+                  内容（支持 Markdown / 代码）
+                </label>
+                <textarea
+                  rows={6}
+                  required
+                  placeholder="在此输入内容或粘贴代码片段……"
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                  className="w-full bg-white/[0.04] border border-white/[0.1] focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 text-xs font-medium text-white/70 transition-all"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/20"
+                >
+                  保存笔记
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+}
