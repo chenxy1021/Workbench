@@ -55,6 +55,16 @@ describe("parseFeedXml", () => {
     expect(parseFeedXml("<rss><item><title>无链接</title></item></rss>", "x")).toEqual([]);
     expect(parseFeedXml("不是 XML", "x")).toEqual([]);
   });
+
+  it("丢弃 javascript: / data: 等非 http(s) 链接，防止前端 XSS", () => {
+    const xml = `<rss><channel>
+      <item><title>恶意</title><link>javascript:alert(document.cookie)</link></item>
+      <item><title>内联数据</title><link>data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</link></item>
+      <item><title>正常</title><link>https://example.com/ok</link></item>
+    </channel></rss>`;
+
+    expect(parseFeedXml(xml, "源").map((item) => item.link)).toEqual(["https://example.com/ok"]);
+  });
 });
 
 describe("parseFeedSources", () => {
@@ -79,6 +89,18 @@ describe("parseFeedSources", () => {
     expect(parseFeedSources(null)).toEqual([]);
     expect(parseFeedSources("not json")).toEqual([]);
     expect(parseFeedSources('{"type":"rss"}')).toEqual([]);
+  });
+
+  it("拒绝非 http(s) 的订阅源地址", () => {
+    const sources = parseFeedSources(
+      JSON.stringify([
+        { type: "rss", url: "file:///etc/passwd" },
+        { type: "rss", url: "javascript:alert(1)" },
+        { type: "rss", url: "https://example.com/ok.xml" },
+      ])
+    );
+
+    expect(sources.map((item) => item.url)).toEqual(["https://example.com/ok.xml"]);
   });
 });
 
@@ -114,6 +136,24 @@ describe("collectFeeds", () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("坏源");
     expect(errors[0]).toContain("500");
+
+    // 每个外部请求都应带上超时信号（mock 只声明了一个入参，这里按实际调用断言）
+    const calls = fetchImpl.mock.calls as unknown as Array<[string, RequestInit]>;
+    for (const call of calls) {
+      expect(call[1]?.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it("拒绝 file:// 等非 http(s) 订阅源，且不发起请求", async () => {
+    const fetchImpl = vi.fn();
+    const { items, errors } = await collectFeeds(
+      [{ id: "evil", type: "rss", label: "evil", url: "file:///etc/passwd" }],
+      fetchImpl as unknown as typeof fetch
+    );
+
+    expect(items).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(errors[0]).toContain("仅支持 http/https");
   });
 
   it("无法识别的 GitHub 地址作为单源错误", async () => {

@@ -30,14 +30,34 @@ describe("parsePackageScripts", () => {
     });
 
     expect(parsePackageScripts(content, "pnpm")).toEqual([
-      { name: "dev", command: "pnpm run dev", source: "package.json" },
-      { name: "build", command: "pnpm run build", source: "package.json" },
-      { name: "test", command: "pnpm run test", source: "package.json" },
-      { name: "lint", command: "pnpm run lint", source: "package.json" },
+      { name: "dev", command: "pnpm run 'dev'", source: "package.json" },
+      { name: "build", command: "pnpm run 'build'", source: "package.json" },
+      { name: "test", command: "pnpm run 'test'", source: "package.json" },
+      { name: "lint", command: "pnpm run 'lint'", source: "package.json" },
     ]);
 
-    expect(parsePackageScripts(content, "yarn")[0].command).toBe("yarn dev");
-    expect(parsePackageScripts(content, "bun")[0].command).toBe("bun run dev");
+    expect(parsePackageScripts(content, "yarn")[0].command).toBe("yarn 'dev'");
+    expect(parsePackageScripts(content, "bun")[0].command).toBe("bun run 'dev'");
+  });
+
+  it("丢弃不可信脚本名，命令统一单引号转义", () => {
+    const content = JSON.stringify({
+      scripts: {
+        "dev; touch /tmp/pwn": "vite",
+        "dev $(whoami)": "vite",
+        dev: "next dev",
+        "test:unit": "vitest",
+      },
+    });
+
+    const scripts = parsePackageScripts(content, "npm");
+
+    expect(scripts.map((item) => item.name)).toEqual(["dev", "test:unit"]);
+    expect(scripts.map((item) => item.command)).toEqual([
+      "npm run 'dev'",
+      "npm run 'test:unit'",
+    ]);
+    expect(scripts.some((item) => item.command.includes(";"))).toBe(false);
   });
 
   it("损坏的 JSON / 缺失 scripts 时返回空数组", () => {
@@ -97,7 +117,7 @@ describe("readProjectScripts", () => {
         "Makefile:fmt",
       ])
     );
-    expect(scripts.find((item) => item.name === "dev")?.command).toBe("pnpm run dev");
+    expect(scripts.find((item) => item.name === "dev")?.command).toBe("pnpm run 'dev'");
   });
 
   it("路径不存在时抛出可展示的错误", async () => {

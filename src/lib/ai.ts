@@ -38,8 +38,36 @@ export function isAIConfigured(config: AIConfig): boolean {
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** 本地 Ollama 或远程接口无响应时，不能把服务端路由一直挂住 */
+const AI_TIMEOUT_MS = 45_000;
+
 function trimSnippet(text: string, limit = 200): string {
   return text.replace(/\s+/g, " ").trim().slice(0, limit);
+}
+
+function parseJsonBody<T>(body: string): T {
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    // 自定义 baseUrl / 反向代理常返回 502 HTML 错误页
+    throw new Error(`AI 返回了非 JSON 响应：${trimSnippet(body) || "（空响应）"}`);
+  }
+}
+
+async function postAI(
+  fetchImpl: FetchLike,
+  url: string,
+  init: Omit<RequestInit, "signal">
+): Promise<Response> {
+  try {
+    return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new Error(`AI 请求超时（${AI_TIMEOUT_MS / 1000} 秒），请检查网络、Base URL 或本地模型状态`);
+    }
+    throw error;
+  }
 }
 
 /** 调用 OpenAI 兼容接口（OpenAI / Ollama）或 Anthropic Messages 接口 */
@@ -57,7 +85,7 @@ export async function chatCompletion(
     const endpoint = /\/v1$/i.test(config.baseUrl)
       ? `${config.baseUrl}/messages`
       : `${config.baseUrl}/v1/messages`;
-    const res = await fetchImpl(endpoint, {
+    const res = await postAI(fetchImpl, endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -73,13 +101,13 @@ export async function chatCompletion(
     });
     const body = await res.text();
     if (!res.ok) throw new Error(`AI 请求失败（HTTP ${res.status}）：${trimSnippet(body)}`);
-    const parsed = JSON.parse(body) as { content?: Array<{ text?: string }> };
+    const parsed = parseJsonBody<{ content?: Array<{ text?: string }> }>(body);
     const text = parsed.content?.map((item) => item.text ?? "").join("").trim();
     if (!text) throw new Error("AI 没有返回内容");
     return text;
   }
 
-  const res = await fetchImpl(`${config.baseUrl}/chat/completions`, {
+  const res = await postAI(fetchImpl, `${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -97,9 +125,9 @@ export async function chatCompletion(
   const body = await res.text();
   if (!res.ok) throw new Error(`AI 请求失败（HTTP ${res.status}）：${trimSnippet(body)}`);
 
-  const parsed = JSON.parse(body) as {
+  const parsed = parseJsonBody<{
     choices?: Array<{ message?: { content?: string } }>;
-  };
+  }>(body);
   const text = parsed.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error("AI 没有返回内容");
   return text;

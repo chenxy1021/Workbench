@@ -10,13 +10,16 @@ const execFileAsync = promisify(execFile);
 
 const BACKUP_FILE = "workbench-backup.json";
 const MAX_BUFFER = 4 * 1024 * 1024;
+/** 本地 add / commit 很快；push 走网络，单独放宽到 60 秒 */
+const LOCAL_TIMEOUT_MS = 15_000;
+const PUSH_TIMEOUT_MS = 60_000;
 
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
 
-async function git(dir: string, args: string[], timeout = 15000): Promise<string> {
+async function git(dir: string, args: string[], timeout = LOCAL_TIMEOUT_MS): Promise<string> {
   const { stdout } = await execFileAsync("git", ["-C", dir, ...args], {
     timeout,
     maxBuffer: MAX_BUFFER,
@@ -70,12 +73,30 @@ export async function syncBackupToGit(rawRepoPath: string): Promise<BackupSyncRe
 
   if (changed) {
     await fs.promises.writeFile(file, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-    await git(repo, ["add", "--", BACKUP_FILE]);
-  }
+    try {
+      await git(repo, ["add", "--", BACKUP_FILE], LOCAL_TIMEOUT_MS);
+    } catch (error) {
+      if (/ignored/i.test(messageOf(error))) {
+        throw new Error(`备份文件被 .gitignore 忽略：${file}，请调整仓库的 .gitignore 规则`);
+      }
+      throw error;
+    }
 
-  if (changed) {
+    const staged = await git(
+      repo,
+      ["diff", "--cached", "--name-only", "--", BACKUP_FILE],
+      LOCAL_TIMEOUT_MS
+    ).catch(() => "");
+    if (!staged) {
+      throw new Error(`备份文件没有进入暂存区（可能被 .gitignore 忽略）：${file}`);
+    }
+
     const stamp = new Date().toISOString().replace("T", " ").slice(0, 19);
-    await git(repo, ["commit", "-m", `chore: sync workbench backup ${stamp}`, "--", BACKUP_FILE]);
+    await git(
+      repo,
+      ["commit", "-m", `chore: sync workbench backup ${stamp}`, "--", BACKUP_FILE],
+      LOCAL_TIMEOUT_MS
+    );
   }
 
   const commit = await git(repo, ["rev-parse", "--short", "HEAD"]).catch(() => undefined);
@@ -84,7 +105,7 @@ export async function syncBackupToGit(rawRepoPath: string): Promise<BackupSyncRe
   const remotes = await git(repo, ["remote"]).catch(() => "");
   if (remotes) {
     try {
-      await git(repo, ["push"], 60000);
+      await git(repo, ["push"], PUSH_TIMEOUT_MS);
       pushed = true;
     } catch (error) {
       throw new Error(

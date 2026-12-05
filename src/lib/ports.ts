@@ -106,21 +106,47 @@ export function matchProject(
   return best;
 }
 
-/** 读取某个进程的工作目录；权限不足或进程已退出时返回 undefined */
-async function readCwd(pid: number): Promise<string | undefined> {
-  try {
-    const { stdout } = await execFileAsync(
-      "lsof",
-      ["-a", "-p", String(pid), "-d", "cwd", "-Fn"],
-      { timeout: CWD_TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true }
-    );
-    for (const line of String(stdout).split("\n")) {
-      if (line.startsWith("n") && line.length > 1) return line.slice(1);
+/** 每次传给 lsof 的 PID 数量；多个 PID 一次查完，避免为每个端口 fork 一个进程 */
+const CWD_BATCH_SIZE = 50;
+
+/** 解析 `lsof -a -p p1,p2 -d cwd -Fn`：p 行切换当前进程，n 行是工作目录 */
+export function parseLsofCwds(stdout: string): Map<number, string> {
+  const result = new Map<number, string>();
+  let currentPid = 0;
+
+  for (const line of stdout.split("\n")) {
+    if (line.startsWith("p")) {
+      const pid = Number(line.slice(1));
+      currentPid = Number.isInteger(pid) && pid > 0 ? pid : 0;
+    } else if (line.startsWith("n") && currentPid > 0 && line.length > 1) {
+      if (!result.has(currentPid)) result.set(currentPid, line.slice(1));
     }
-    return undefined;
-  } catch {
-    return undefined;
   }
+
+  return result;
+}
+
+/** 批量读取进程工作目录；权限不足或进程已退出时静默跳过 */
+async function readCwds(pids: number[]): Promise<Map<number, string>> {
+  const result = new Map<number, string>();
+
+  for (let index = 0; index < pids.length; index += CWD_BATCH_SIZE) {
+    const batch = pids.slice(index, index + CWD_BATCH_SIZE);
+    try {
+      const { stdout } = await execFileAsync(
+        "lsof",
+        ["-a", "-p", batch.join(","), "-d", "cwd", "-Fn"],
+        { timeout: CWD_TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true }
+      );
+      for (const [pid, cwd] of parseLsofCwds(String(stdout))) {
+        result.set(pid, cwd);
+      }
+    } catch {
+      // lsof 在无匹配进程时以非零退出，忽略这一批即可
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -139,8 +165,7 @@ async function scanRawListeners(): Promise<RawListener[]> {
 export async function listListeningPorts(projects: Project[] = []): Promise<ListeningPort[]> {
   const raw = await scanRawListeners();
   const pids = [...new Set(raw.map((item) => item.pid))];
-  const cwdEntries = await Promise.all(pids.map(async (pid) => [pid, await readCwd(pid)] as const));
-  const cwdByPid = new Map(cwdEntries);
+  const cwdByPid = await readCwds(pids);
 
   return raw.flatMap((item) => {
     const cwd = cwdByPid.get(item.pid);

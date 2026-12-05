@@ -21,10 +21,23 @@ function detectPackageManager(dir: string): PackageManager {
   return "npm";
 }
 
+/** POSIX 单引号转义：路径里出现 $、反引号、空格都不会被 shell 解释 */
+function shellQuote(text: string): string {
+  return `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * package.json 的 scripts 键名不受 npm 校验，恶意仓库可以写入
+ * `"dev; touch /tmp/pwn"`。解析时只保留常规脚本名字符，生成命令时再做一层
+ * shellQuote，双重保证不会把键名当成 shell 语法执行。
+ */
+const SCRIPT_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,63}$/;
+
 function packageManagerCommand(pm: PackageManager, script: string): string {
-  if (pm === "yarn") return `yarn ${script}`;
-  if (pm === "bun") return `bun run ${script}`;
-  return `${pm} run ${script}`;
+  const safe = shellQuote(script);
+  if (pm === "yarn") return `yarn ${safe}`;
+  if (pm === "bun") return `bun run ${safe}`;
+  return `${pm} run ${safe}`;
 }
 
 /** 解析 package.json 的 scripts，并按常用程度排序、截断 */
@@ -44,7 +57,9 @@ export function parsePackageScripts(
   if (typeof scripts !== "object" || scripts === null) return [];
 
   const names = Object.keys(scripts).filter(
-    (name) => typeof (scripts as Record<string, unknown>)[name] === "string"
+    (name) =>
+      SCRIPT_NAME_PATTERN.test(name) &&
+      typeof (scripts as Record<string, unknown>)[name] === "string"
   );
   const rank = (name: string) => {
     const index = PREFERRED.indexOf(name);
@@ -128,13 +143,15 @@ export async function readProjectScripts(rawPath: string): Promise<ProjectScript
   return scripts.slice(0, MAX_SCRIPTS);
 }
 
-/** POSIX 单引号转义：路径里出现 $、反引号、空格都不会被 shell 解释 */
-function shellQuote(text: string): string {
-  return `'${text.replace(/'/g, `'\\''`)}'`;
-}
-
+/**
+ * AppleScript 字符串转义：除了反斜杠与双引号，还要去掉换行等控制字符，
+ * 否则多行路径会直接破坏 AppleScript 语法。
+ */
 function escapeAppleScript(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return text
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"');
 }
 
 /**

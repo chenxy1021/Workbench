@@ -88,6 +88,15 @@ describe("syncBackupToGit", () => {
     expect(second.pushed).toBe(true);
   });
 
+  it("备份文件被 .gitignore 忽略时给出明确提示", async () => {
+    const { syncBackupToGit } = await import("@/lib/backup-sync");
+    fs.writeFileSync(path.join(repo, ".gitignore"), "*.json\n");
+    git(repo, "add", ".gitignore");
+    git(repo, "commit", "-m", "ignore json");
+
+    await expect(syncBackupToGit(repo)).rejects.toThrow(/gitignore/);
+  });
+
   it("路径不存在或不是 Git 仓库时给出明确错误", async () => {
     const { syncBackupToGit } = await import("@/lib/backup-sync");
 

@@ -3,6 +3,34 @@ import { FeedItem, FeedSource, FeedSourceType } from "@/types/workbench";
 const TYPES: FeedSourceType[] = ["rss", "github"];
 const MAX_PER_SOURCE = 8;
 const MAX_ITEMS = 15;
+/** 单个订阅源 8 秒内必须返回，避免 12 个源里一个挂死拖住整个面板 */
+const FETCH_TIMEOUT_MS = 8000;
+
+/** 只放行 http(s)：外部 RSS 里的 javascript:/data: 链接会变成前端 XSS */
+export function parseHttpUrl(raw: string): URL | undefined {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchWithTimeout(
+  fetchImpl: FetchLike,
+  input: string,
+  init: RequestInit
+): Promise<Response> {
+  try {
+    return await fetchImpl(input, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new Error(`请求超时（${FETCH_TIMEOUT_MS / 1000} 秒）`);
+    }
+    throw error;
+  }
+}
 
 function decodeEntities(text: string): string {
   return text
@@ -37,12 +65,15 @@ export function parseFeedXml(xml: string, source: string): FeedItem[] {
 
   for (const block of blocks.slice(0, MAX_PER_SOURCE)) {
     const title = tagText(block, "title");
-    const link =
+    const rawLink =
       tagText(block, "link") ??
       atomLink(block) ??
       tagText(block, "guid") ??
       tagText(block, "id");
-    if (!title || !link) continue;
+    if (!title || !rawLink) continue;
+    // 外部源不可信：非 http(s) 链接（javascript:、data: 等）直接丢弃
+    if (!parseHttpUrl(rawLink)) continue;
+    const link = rawLink;
     const publishedAt =
       tagText(block, "pubDate") ??
       tagText(block, "published") ??
@@ -77,6 +108,7 @@ export function parseFeedSources(raw: string | null | undefined): FeedSource[] {
         typeof item === "object" &&
         item !== null &&
         typeof (item as FeedSource).url === "string" &&
+        Boolean(parseHttpUrl((item as FeedSource).url)) &&
         TYPES.includes((item as FeedSource).type)
     )
     .map((item) => ({
@@ -96,10 +128,12 @@ function githubRepoFromUrl(url: string): { owner: string; repo: string } | null 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 async function fetchGithub(source: FeedSource, fetchImpl: FetchLike): Promise<FeedItem[]> {
+  if (!parseHttpUrl(source.url)) throw new Error(`订阅源仅支持 http/https：${source.url}`);
   const repo = githubRepoFromUrl(source.url);
   if (!repo) throw new Error(`无法识别的 GitHub 地址：${source.url}`);
 
-  const res = await fetchImpl(
+  const res = await fetchWithTimeout(
+    fetchImpl,
     `https://api.github.com/repos/${repo.owner}/${repo.repo}/releases?per_page=${MAX_PER_SOURCE}`,
     {
       headers: {
@@ -120,7 +154,7 @@ async function fetchGithub(source: FeedSource, fetchImpl: FetchLike): Promise<Fe
 
   return releases.slice(0, MAX_PER_SOURCE).flatMap((release) => {
     const title = release.name || release.tag_name;
-    if (!title || !release.html_url) return [];
+    if (!title || !release.html_url || !parseHttpUrl(release.html_url)) return [];
     return [
       {
         id: `${source.label}:${release.id}`,
@@ -134,8 +168,12 @@ async function fetchGithub(source: FeedSource, fetchImpl: FetchLike): Promise<Fe
 }
 
 async function fetchRss(source: FeedSource, fetchImpl: FetchLike): Promise<FeedItem[]> {
-  const res = await fetchImpl(source.url, {
-    headers: { "User-Agent": "workbench-feed", Accept: "application/rss+xml, application/atom+xml, text/xml" },
+  if (!parseHttpUrl(source.url)) throw new Error(`订阅源仅支持 http/https：${source.url}`);
+  const res = await fetchWithTimeout(fetchImpl, source.url, {
+    headers: {
+      "User-Agent": "workbench-feed",
+      Accept: "application/rss+xml, application/atom+xml, text/xml",
+    },
   });
   if (!res.ok) throw new Error(`RSS 请求失败（HTTP ${res.status}）`);
   return parseFeedXml(await res.text(), source.label);

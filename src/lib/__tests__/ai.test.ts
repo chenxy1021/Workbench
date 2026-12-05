@@ -58,6 +58,7 @@ describe("chatCompletion", () => {
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({ Authorization: "Bearer k" }),
+        signal: expect.any(AbortSignal),
       })
     );
   });
@@ -94,6 +95,38 @@ describe("chatCompletion", () => {
         fetchImpl as unknown as typeof fetch
       )
     ).rejects.toThrow("HTTP 401");
+  });
+
+  it("200 但返回 HTML 错误页时给出非 JSON 错误与响应片段", async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response("<html><body>502 Bad Gateway</body></html>", { status: 200 })
+    );
+
+    await expect(
+      chatCompletion(
+        { provider: "ollama", baseUrl: "http://127.0.0.1:11434/v1", model: "m", apiKey: "" },
+        "s",
+        "u",
+        fetchImpl as unknown as typeof fetch
+      )
+    ).rejects.toThrow(/非 JSON 响应.*502 Bad Gateway/);
+  });
+
+  it("请求超时映射为可读错误", async () => {
+    const timeout = new Error("The operation was aborted due to timeout");
+    timeout.name = "TimeoutError";
+    const fetchImpl = vi.fn(async () => {
+      throw timeout;
+    });
+
+    await expect(
+      chatCompletion(
+        { provider: "openai", baseUrl: "https://x/v1", model: "m", apiKey: "k" },
+        "s",
+        "u",
+        fetchImpl as unknown as typeof fetch
+      )
+    ).rejects.toThrow("AI 请求超时");
   });
 });
 

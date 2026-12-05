@@ -1,6 +1,13 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isDevPort, isPathInside, matchProject, parseLsofListeners } from "@/lib/ports";
+import {
+  isDevPort,
+  isPathInside,
+  killListeningProcess,
+  matchProject,
+  parseLsofCwds,
+  parseLsofListeners,
+} from "@/lib/ports";
 import { Project } from "@/types/workbench";
 
 function project(id: number, name: string, root: string): Project {
@@ -42,6 +49,29 @@ describe("parseLsofListeners", () => {
     );
 
     expect(parseLsofListeners(stdout)).toEqual([{ pid: 10, process: "bun", port: 8080 }]);
+  });
+});
+
+describe("parseLsofCwds", () => {
+  it("一次输出里按 p 行切分多个 PID 的工作目录", () => {
+    const stdout = ["p101", "fcwd", "n/Users/me/app", "p202", "fcwd", "n/Users/me/site"].join("\n");
+
+    expect([...parseLsofCwds(stdout)]).toEqual([
+      [101, "/Users/me/app"],
+      [202, "/Users/me/site"],
+    ]);
+  });
+
+  it("忽略没有 pid 或空目录的残片", () => {
+    expect([...parseLsofCwds(["n/orphan", "p0", "n/zero", "p7"].join("\n"))]).toEqual([]);
+  });
+});
+
+describe("killListeningProcess 参数校验", () => {
+  it("拒绝 0、1、负数和非法整数，避免误伤 launchd 或进程组", async () => {
+    for (const pid of [0, 1, -1, 1.5, Number.NaN]) {
+      await expect(killListeningProcess(pid)).rejects.toThrow("非法的进程 ID");
+    }
   });
 });
 
