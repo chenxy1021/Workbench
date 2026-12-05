@@ -6,14 +6,30 @@ export const metadata: Metadata = {
   description: "苹果风格毛玻璃桌面工作台与生产力仪表盘",
 };
 
+/**
+ * Runs before first paint so the stored / system theme is applied without a
+ * flash of the wrong colours.
+ */
+const themeInitScript = `(function(){try{
+  var t=localStorage.getItem('workbench-theme')||'system';
+  var light=t==='light'||(t==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);
+  var d=document.documentElement;
+  d.classList.toggle('light',light);
+  d.classList.toggle('dark',!light);
+  d.style.colorScheme=light?'light':'dark';
+}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className="dark h-full">
-      <body className="min-h-full bg-[#030305] text-white/90 antialiased selection:bg-blue-500/30 selection:text-blue-200">
+    <html lang="zh-CN" className="h-full" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className={`${geistSans.variable} ${geistMono.variable} min-h-full bg-base text-fg-strong antialiased`}>
         {children}
       </body>
     </html>
