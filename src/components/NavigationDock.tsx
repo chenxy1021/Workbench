@@ -4,6 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import {
   LayoutDashboard,
+  FolderGit2,
   Activity,
   Kanban,
   KeyRound,
@@ -28,6 +29,7 @@ export function NavigationDock({
 }: NavigationDockProps) {
   const tabs: { id: NavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "仪表盘", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: "projects", label: "项目", icon: <FolderGit2 className="w-4 h-4" /> },
     {
       id: "automations",
       label: "监测",
