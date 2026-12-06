@@ -266,6 +266,7 @@ export function WorkbenchClient({ initialData }: { initialData: WorkbenchInitial
             >
               <KanbanView
                 tasks={tasks}
+                automations={automationsApi.automations}
                 projects={projects}
                 onAddTask={addTask}
                 onUpdateTask={updateTask}

@@ -22,6 +22,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Automation,
   DetailItem,
   NewTaskInput,
   Project,
@@ -37,6 +38,7 @@ import {
 
 interface KanbanViewProps {
   tasks: Task[];
+  automations?: Automation[];
   projects?: Project[];
   onAddTask: (data: NewTaskInput) => void;
   onUpdateTask: (data: Partial<Task> & { id: number }) => void;
@@ -271,6 +273,7 @@ function KanbanColumn({
 
 export function KanbanView({
   tasks,
+  automations = [],
   projects,
   onAddTask,
   onUpdateTask,
@@ -335,6 +338,41 @@ export function KanbanView({
 
   return (
     <div className="space-y-6 pb-24">
+      <div className="glass-card p-5 rounded-3xl space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-fg-strong">自动化任务</h3>
+          <span className="text-[11px] text-fg-subtle">
+            共 {automations.length} 条（运行中 {automations.filter((a) => a.enabled === 1).length}）
+          </span>
+        </div>
+        {automations.length === 0 ? (
+          <p className="text-xs text-fg-subtle py-2">暂无自动化任务</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {automations.map((auto) => (
+              <div
+                key={auto.id}
+                className="p-3 rounded-2xl bg-surface-1 border border-line-subtle flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-fg-strong truncate">{auto.name}</div>
+                  <div className="text-[10px] text-fg-subtle truncate">{auto.probe}</div>
+                </div>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
+                    auto.enabled === 1
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-surface-2 text-fg-subtle"
+                  }`}
+                >
+                  {auto.enabled === 1 ? "启用" : "暂停"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-card p-5 rounded-3xl">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">

@@ -191,21 +191,12 @@ export interface NewPromptInput {
 
 /** 仪表盘便当格子的标识：用于自定义排序 / 显隐 */
 export type DashboardWidgetId =
-  | "hero"
-  | "monitor"
-  | "launcher"
   | "tasks"
-  | "note"
-  | "projects"
-  | "ports"
-  | "agents"
-  | "heatmap"
-  | "inbox"
-  | "feeds"
-  | "task-status"
   | "social-data"
-  | "automation-alerts"
-  | "goals";
+  | "feeds"
+  | "note"
+  | "task-status"
+  | "message-channels";
 
 /** 本机正在监听的一个端口（开发服务器雷达） */
 export interface ListeningPort {

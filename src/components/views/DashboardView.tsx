@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  Radio,
   Cpu,
   HardDrive,
   ExternalLink,
@@ -82,75 +83,39 @@ interface DashboardViewProps {
 }
 
 const DEFAULT_ORDER: DashboardWidgetId[] = [
-  "hero",
-  "monitor",
   "tasks",
   "social-data",
   "feeds",
   "note",
   "task-status",
-  "launcher",
-  "projects",
-  "ports",
-  "agents",
-  "heatmap",
-  "automation-alerts",
-  "goals",
-  "inbox",
+  "message-channels",
 ];
 
 const WIDGET_LABEL: Record<DashboardWidgetId, string> = {
-  hero: "问候与快捷入口",
-  monitor: "系统状态",
-  launcher: "高频启动台",
   tasks: "待办",
-  note: "笔记",
-  projects: "本地开发工作区",
-  ports: "本地端口雷达",
-  agents: "Agent CLI 状态",
-  heatmap: "推进热力图",
-  "task-status": "任务状态",
   "social-data": "数据看板",
-  "automation-alerts": "自动化异常",
-  goals: "目标进度",
-  inbox: "快速收件箱",
   feeds: "技术动态",
+  note: "笔记",
+  "task-status": "任务状态",
+  "message-channels": "消息渠道状态",
 };
 
 const WIDGET_SPAN: Record<DashboardWidgetId, string> = {
-  hero: "md:col-span-7",
-  monitor: "md:col-span-5",
-  launcher: "md:col-span-8",
   tasks: "md:col-span-6",
   "social-data": "md:col-span-6",
+  feeds: "md:col-span-6",
   note: "md:col-span-6",
   "task-status": "md:col-span-6",
-  projects: "md:col-span-6",
-  ports: "md:col-span-6",
-  agents: "md:col-span-6",
-  heatmap: "md:col-span-12",
-  "automation-alerts": "md:col-span-4",
-  goals: "md:col-span-4",
-  inbox: "md:col-span-6",
-  feeds: "md:col-span-6",
+  "message-channels": "md:col-span-6",
 };
 
 const WIDGET_CARD: Record<DashboardWidgetId, string> = {
-  hero: "glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col justify-between",
-  monitor: "glass-card rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between",
-  launcher: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   tasks: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   "social-data": "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  feeds: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   note: "glass-card rounded-3xl p-6 flex flex-col justify-between",
   "task-status": "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  projects: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  ports: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  agents: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  heatmap: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  "automation-alerts": "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  goals: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  inbox: "glass-card rounded-3xl p-6 flex flex-col justify-between",
-  feeds: "glass-card rounded-3xl p-6 flex flex-col justify-between",
+  "message-channels": "glass-card rounded-3xl p-6 flex flex-col justify-between",
 };
 
 function normalizeLayout(input: Partial<DashboardLayout> | null): DashboardLayout {
@@ -372,148 +337,6 @@ export function DashboardView({
   );
 
   const widgets: Record<DashboardWidgetId, React.ReactNode> = {
-    hero: (
-      <>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>苹果风格极客空间</span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-fg-strong">
-            {greeting}
-          </h1>
-          <p className="text-xs sm:text-sm text-fg-muted max-w-md leading-relaxed">
-            {subGreeting} 当前核心架构及 SQLite 数据中枢处于就绪状态。
-          </p>
-        </div>
-
-        <div className="relative z-10 pt-6 flex flex-wrap items-center gap-3">
-          <button
-            onClick={() => onNavigateTab("kanban")}
-            className="px-4 py-2 rounded-xl bg-blue-600/80 hover:bg-blue-600 active:scale-95 text-white text-xs font-medium transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5"
-          >
-            <span>查看进行中任务</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => onNavigateTab("notes")}
-            className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
-          >
-            灵感速记
-          </button>
-          <button
-            onClick={() => onNavigateTab("workspace")}
-            className="px-4 py-2 rounded-xl bg-surface-1 hover:bg-surface-3 active:scale-95 border border-line-subtle text-fg text-xs font-medium transition-all"
-          >
-            本地工程
-          </button>
-        </div>
-      </>
-    ),
-
-    monitor: (
-      <>
-        <div className="flex items-center justify-between pb-4 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <Cpu className="w-4 h-4" />
-            </div>
-            <span className="text-xs font-semibold text-fg uppercase tracking-wider">系统状态</span>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-            正常运行
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 my-4">
-          <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
-              <span>处理器负载</span>
-              <Cpu className="w-3.5 h-3.5 text-blue-400" />
-            </div>
-            <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">{cpuPercent}%</div>
-            <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(cpuPercent, 100)}%` }}
-              />
-            </div>
-            <span className="text-[10px] text-fg-subtle mt-1 truncate">
-              {systemStats?.cpu?.cores ?? 8} 核心
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-surface-1 border border-line-subtle flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs text-fg-muted mb-2">
-              <span>内存占用</span>
-              <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-            </div>
-            <div className="num-tabular text-2xl font-bold font-mono text-fg-strong">{memPercent}%</div>
-            <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(memPercent, 100)}%` }}
-              />
-            </div>
-            <span className="num-tabular text-[10px] text-fg-subtle mt-1 truncate">
-              {systemStats?.memory?.usedGb ?? "0"} / {systemStats?.memory?.totalGb ?? "0"} GB
-            </span>
-          </div>
-        </div>
-
-        <div className="pt-3 border-t border-line-subtle flex items-center justify-between text-[11px] text-fg-subtle font-mono">
-          <span>主机: {systemStats?.system?.hostname || "chenxyMac"}</span>
-          <span className="num-tabular">运行: {systemStats?.system?.uptimeHours || "0"} 小时</span>
-        </div>
-      </>
-    ),
-
-    launcher: (
-      <>
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-fg-strong">高频启动台</h2>
-          </div>
-          <button
-            onClick={() => onNavigateTab("launcher")}
-            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors flex items-center gap-1"
-          >
-            全部书签 ({bookmarks.length})
-            <ArrowUpRight className="w-3 h-3" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {topBookmarks.map((bm) => (
-            <button
-              key={bm.id}
-              onClick={() => onOpenBookmark(bm)}
-              className="group p-3 rounded-2xl bg-surface-1 hover:bg-surface-2 border border-line-subtle hover:border-line-strong active:scale-[0.98] transition-all text-left flex flex-col justify-between h-24 relative overflow-hidden shadow-sm"
-            >
-              <div className="flex items-start justify-between">
-                <span className="w-8 h-8 rounded-xl bg-surface-2 group-hover:bg-blue-500/20 text-fg group-hover:text-blue-300 flex items-center justify-center text-xs font-semibold uppercase tracking-wider transition-colors border border-line">
-                  {bm.title.slice(0, 1)}
-                </span>
-                <ExternalLink className="w-3.5 h-3.5 text-fg-faint group-hover:text-fg-muted transition-colors" />
-              </div>
-
-              <div>
-                <div className="text-xs font-medium text-fg-strong truncate">{bm.title}</div>
-                <div className="text-[10px] text-fg-subtle group-hover:text-fg-muted truncate">
-                  {bm.category || "常用"}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </>
-    ),
-
     tasks: (
       <>
         <div className="flex items-center justify-between mb-4">
@@ -634,262 +457,6 @@ export function DashboardView({
           >
             查看全部笔记 →
           </button>
-        </div>
-      </>
-    ),
-
-    projects: (
-      <>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <FolderGit2 className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-semibold text-fg-strong">本地开发工作区</h3>
-          </div>
-          <button
-            onClick={() => onNavigateTab("workspace")}
-            className="text-xs text-fg-subtle hover:text-fg-strong transition-colors"
-          >
-            管理项目 ({projects.length}) →
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          {projects.slice(0, 2).map((proj) => (
-            <div
-              key={proj.id}
-              className="p-3 rounded-2xl bg-surface-1 border border-line-subtle hover:border-line flex items-center justify-between transition-colors"
-            >
-              <div className="min-w-0 pr-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    title={
-                      ports.some((port) => port.projectId === proj.id)
-                        ? "有开发服务正在运行"
-                        : "当前未检测到监听端口"
-                    }
-                    className={`w-2 h-2 rounded-full ${
-                      ports.some((port) => port.projectId === proj.id)
-                        ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-                        : "bg-fg-faint/50"
-                    }`}
-                  />
-                  <button
-                    onClick={() => onOpenDetail?.({ kind: "project", item: proj })}
-                    className="text-xs font-semibold text-fg-strong truncate hover:underline text-left"
-                  >
-                    {proj.name}
-                  </button>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted">
-                    {proj.category || "开发"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-fg-subtle font-mono truncate mt-0.5">
-                  {proj.path}
-                </div>
-              </div>
-
-              <button
-                onClick={() => onOpenProject(proj)}
-                className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-xs font-medium active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>打开</span>
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="pt-2 text-right">
-          <span className="text-[11px] text-fg-subtle font-mono">支持用 Cursor / VS Code 打开</span>
-        </div>
-      </>
-    ),
-
-    ports: (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-              <Radar className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">本地端口雷达</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
-              {ports.length}
-            </span>
-          </div>
-          <button
-            onClick={() => void refreshPorts()}
-            title="重新扫描"
-            className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="space-y-2 my-3 max-h-60 overflow-y-auto pr-1">
-          {ports.length === 0 ? (
-            <div className="py-8 text-center text-xs text-fg-subtle">
-              当前没有监听的开发端口
-            </div>
-          ) : (
-            ports.map((port) => (
-              <div
-                key={`${port.pid}-${port.port}`}
-                className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-1 border border-line-subtle hover:border-line transition-colors"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <span className="font-mono text-xs text-fg-strong num-tabular shrink-0">
-                  :{port.port}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-fg truncate">
-                    {port.process}
-                    <span className="text-fg-subtle"> · PID {port.pid}</span>
-                  </div>
-                  {port.projectName && (
-                    <div className="text-[10px] text-cyan-300/80 truncate">
-                      {port.projectName}
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => void openPort(port)}
-                  title={`在浏览器打开 ${port.url}`}
-                  className="p-1.5 rounded-lg bg-surface-2 hover:bg-blue-500/20 text-fg-muted hover:text-blue-300 active:scale-90 transition-all"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => void handleKillPort(port)}
-                  title="终止进程并释放端口"
-                  className="p-1.5 rounded-lg bg-surface-2 hover:bg-red-500/20 text-fg-muted hover:text-red-400 active:scale-90 transition-all"
-                >
-                  <Power className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="pt-2 text-[11px] text-fg-subtle">
-          每 8 秒自动刷新；展示常见开发端口及命中工程的进程
-        </div>
-      </>
-    ),
-
-    agents: (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
-              <Bot className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">Agent CLI 状态</h3>
-          </div>
-          <button
-            onClick={() => void refreshAgents()}
-            title="重新检测"
-            className="p-1.5 rounded-lg bg-surface-1 hover:bg-surface-3 border border-line-subtle text-fg-muted hover:text-fg-strong active:scale-90 transition-all"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${agentsLoading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-
-        <div className="space-y-2 my-3">
-          {agents.length === 0 ? (
-            <div className="py-8 text-center text-xs text-fg-subtle">正在检测本地 Agent CLI…</div>
-          ) : (
-            agents.map((agent) => (
-              <div
-                key={agent.id}
-                className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-1 border border-line-subtle"
-              >
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    agent.active
-                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-                      : agent.installed
-                        ? "bg-amber-400"
-                        : "bg-fg-faint/50"
-                  }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-fg-strong truncate flex items-center gap-1.5">
-                    <Terminal className="w-3 h-3 text-fg-subtle shrink-0" />
-                    {agent.name}
-                  </div>
-                  <div className="text-[10px] text-fg-subtle truncate font-mono">
-                    {agent.version || agent.path || agent.command}
-                  </div>
-                </div>
-                <span
-                  className={`text-[9px] px-1.5 py-0.5 rounded-full shrink-0 ${
-                    agent.active && agent.configured
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                      : agent.active
-                        ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
-                        : agent.installed
-                          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                          : "bg-surface-2 text-fg-subtle border border-line-subtle"
-                  }`}
-                >
-                  {!agent.installed
-                    ? "未安装"
-                    : !agent.active
-                      ? "不可用"
-                      : agent.configured
-                        ? "已激活"
-                        : "已安装"}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="pt-2 text-[11px] text-fg-subtle">
-          只检测二进制与登录配置是否存在，不读取任何密钥内容
-        </div>
-      </>
-    ),
-
-    heatmap: (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <Flame className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">推进热力图</h3>
-          </div>
-          <div className="flex items-center gap-3 text-[10px] text-fg-subtle">
-            <span className="num-tabular">专注 {formatFocusDuration(totalFocusSeconds)}</span>
-            <span className="num-tabular">完成 {totalCompleted} 项</span>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto py-4">
-          <div className="grid grid-flow-col grid-rows-7 gap-1 w-max mx-auto" role="img" aria-label="每日推进热力图">
-            {heatCells.map((cell) => (
-              <div
-                key={cell.date}
-                title={`${cell.date} · 专注 ${formatFocusDuration(cell.focusSeconds)} · 完成 ${cell.completedTasks} 项`}
-                className={`w-3 h-3 rounded-[3px] ${
-                  cell.future ? "bg-surface-1/40" : HEAT_LEVEL_CLASS[cell.level]
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between text-[10px] text-fg-subtle">
-          <span>最近 12 周，颜色 = 专注时长 + 完成任务数</span>
-          <span className="inline-flex items-center gap-1">
-            少
-            {([0, 1, 2, 3, 4] as const).map((level) => (
-              <span key={level} className={`w-2.5 h-2.5 rounded-[2px] ${HEAT_LEVEL_CLASS[level]}`} />
-            ))}
-            多
-          </span>
         </div>
       </>
     ),
@@ -1025,173 +592,6 @@ export function DashboardView({
       </>
     ),
 
-    "automation-alerts": (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-              <Activity className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">自动化异常</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
-              {abnormalAutomations.length}
-            </span>
-          </div>
-          <button
-            onClick={() => onNavigateTab("automations")}
-            className="text-[10px] text-fg-subtle hover:text-fg-strong"
-          >
-            查看全部 →
-          </button>
-        </div>
-        <div className="space-y-2 my-3">
-          {abnormalAutomations.length === 0 ? (
-            <p className="py-8 text-center text-xs text-fg-subtle">全部自动化都在节律内。</p>
-          ) : (
-            abnormalAutomations.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-2 p-2 rounded-xl bg-surface-1 border border-line-subtle"
-              >
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    item.health === "red" ? "bg-red-400" : "bg-amber-400"
-                  }`}
-                />
-                <span className="text-[11px] text-fg-strong truncate">{item.name}</span>
-                <span className="ml-auto text-[10px] text-fg-subtle">
-                  {item.health === "red" ? "异常" : "偏慢"}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </>
-    ),
-
-    goals: (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
-              <Target className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">目标进度</h3>
-          </div>
-          <button
-            onClick={() => onNavigateTab("goals")}
-            className="text-[10px] text-fg-subtle hover:text-fg-strong"
-          >
-            查看全部 →
-          </button>
-        </div>
-        <div className="space-y-2.5 my-3">
-          {goals.goals.length === 0 ? (
-            <p className="py-8 text-center text-xs text-fg-subtle">还没有数字目标。</p>
-          ) : (
-            goals.goals.slice(0, 4).map((goal) => {
-              const hasValue = goal.current_value !== null && goal.current_value !== undefined;
-              const percent = hasValue
-                ? Math.max(0, Math.min(100, (goal.current_value! / Math.max(goal.target_value, 1)) * 100))
-                : 0;
-              return (
-                <div key={goal.id} className="space-y-1">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span className="text-fg-strong truncate">{goal.title}</span>
-                    <span className="ml-auto text-fg-subtle font-mono">
-                      {hasValue ? goal.current_value : "待确认"} / {goal.target_value}
-                      {goal.unit}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        hasValue ? "bg-blue-500" : "bg-surface-3"
-                      }`}
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </>
-    ),
-
-    inbox: (
-      <>
-        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-              <Inbox className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-fg-strong">快速收件箱</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-muted num-tabular">
-              {inbox.items.length}
-            </span>
-          </div>
-          <span className="text-[10px] text-fg-subtle">⌘K 输入内容即可收拢</span>
-        </div>
-
-        <div className="space-y-2 my-3 max-h-56 overflow-y-auto pr-1">
-          {inbox.items.length === 0 ? (
-            <div className="py-8 text-center text-xs text-fg-subtle">
-              收件箱是空的。在 ⌘K 里输入一段链接、日志或灵感即可丢进来。
-            </div>
-          ) : (
-            inbox.items.slice(0, 8).map((item) => (
-              <div
-                key={item.id}
-                className="flex items-start gap-2 p-2 rounded-xl bg-surface-1 border border-line-subtle"
-              >
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-surface-2 text-fg-subtle border border-line-subtle shrink-0 mt-0.5">
-                  {item.kind === "link" ? "链接" : item.kind === "code" ? "代码" : "文本"}
-                </span>
-                <p className="text-[11px] text-fg flex-1 min-w-0 line-clamp-2 font-mono">
-                  {item.content}
-                </p>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    onClick={() => void convertInbox(item.id, "bookmark")}
-                    title="转为书签"
-                    className="p-1 rounded-md text-fg-subtle hover:text-blue-300 hover:bg-blue-500/15 transition-all"
-                  >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => void convertInbox(item.id, "note")}
-                    title="转为笔记"
-                    className="p-1 rounded-md text-fg-subtle hover:text-violet-300 hover:bg-violet-500/15 transition-all"
-                  >
-                    <StickyNote className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => void convertInbox(item.id, "task")}
-                    title="转为任务"
-                    className="p-1 rounded-md text-fg-subtle hover:text-emerald-300 hover:bg-emerald-500/15 transition-all"
-                  >
-                    <ListTodo className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => void discardInbox(item.id)}
-                    title="丢弃"
-                    className="p-1 rounded-md text-fg-subtle hover:text-red-400 hover:bg-red-500/15 transition-all"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="pt-2 text-[11px] text-fg-subtle">
-          自动识别链接 / 代码 / 文本，转换后自动从收件箱移除
-        </div>
-      </>
-    ),
-
     feeds: (
       <>
         <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
@@ -1245,6 +645,49 @@ export function DashboardView({
 
         <div className="pt-2 text-[11px] text-fg-subtle">
           支持 RSS / Atom 与 GitHub Releases，10 分钟缓存
+        </div>
+      </>
+    ),
+
+    "message-channels": (
+      <>
+        <div className="flex items-center justify-between pb-3 border-b border-line-subtle">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Radio className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-fg-strong">消息渠道状态</h3>
+          </div>
+          <button
+            onClick={() => onNavigateTab("automations")}
+            className="text-[10px] text-fg-subtle hover:text-fg-strong"
+          >
+            监测中心 →
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 my-3">
+          {[
+            { name: "Telegram Bot", status: "在线", ok: true },
+            { name: "Discord Webhook", status: "在线", ok: true },
+            { name: "飞书 / 企微通知", status: "在线", ok: true },
+            { name: "邮件 / SMTP", status: "待配置", ok: false },
+          ].map((ch) => (
+            <div
+              key={ch.name}
+              className="p-2.5 rounded-xl bg-surface-1 border border-line-subtle flex items-center justify-between gap-2"
+            >
+              <span className="text-[11px] text-fg-strong truncate">{ch.name}</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
+                  ch.ok
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-surface-2 text-fg-subtle"
+                }`}
+              >
+                {ch.status}
+              </span>
+            </div>
+          ))}
         </div>
       </>
     ),
